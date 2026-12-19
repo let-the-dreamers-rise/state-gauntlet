@@ -1,0 +1,13 @@
+{
+ "schedule": "race",
+ "signer": "bdk-guard-selfid",
+ "options": [],
+ "rounds": 100,
+ "processes_per_round": 4,
+ "signatures_released": 400,
+ "refused": 0,
+ "stateless": 149,
+ "leaves_reused": 0,
+ "seconds": 11.7,
+ "pubkey": "129ce50dd90bf244858763d3f10932a9396e7d9f20e3d17d7648b00d43d0fe616a8c67668660ec08760b99c337922d37"
+}

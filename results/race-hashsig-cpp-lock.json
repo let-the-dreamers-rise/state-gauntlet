@@ -1,0 +1,13 @@
+{
+ "schedule": "race",
+ "adapter": "/home/user/state-gauntlet/adapters/hashsig-cpp/signer",
+ "lock": true,
+ "rounds": 200,
+ "processes_per_round": 4,
+ "signatures_released": 200,
+ "refused": 600,
+ "stateless": 0,
+ "leaves_reused": 0,
+ "seconds": 5.3,
+ "pubkey": "9e1178c0bb945fdee2d34f344cd56cbe05a0bbd490578429cd6500847ed8947d66526cf488f742d0b16987fdb2865320"
+}

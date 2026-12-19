@@ -1,0 +1,15 @@
+{
+ "schedule": "crash",
+ "signer": "bdk-guard-selfid",
+ "options": [],
+ "rounds": 120,
+ "killed_mid_sign": 120,
+ "victim_signatures_released": 0,
+ "counters_burned_by_kills": 0,
+ "signatures_released": 120,
+ "refused": 0,
+ "stateless": 0,
+ "leaves_reused": 0,
+ "seconds": 7.0,
+ "pubkey": "cdb2e0d0f873ce5326e87cf7dec48de868ba5faeb06afbd6036cb12fc80f78a82328ab54e16497ba039cd048d91392d2"
+}

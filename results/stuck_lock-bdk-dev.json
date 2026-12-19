@@ -1,0 +1,17 @@
+{
+ "schedule": "stuck_lock",
+ "signer": "bdk-dev",
+ "options": [],
+ "kills": 16,
+ "stuck_after_kill_number": 16,
+ "leftover_files": [
+  "key.state/9c05ce79d0bfe037953b11f168069e5a2228e9b7c5804e97380308a017d8dec41f55f5201a4dcb526de83ec80100c90a.lock"
+ ],
+ "still_refusing_after_2s": true,
+ "signatures_released": 57,
+ "refused": 4,
+ "stateless": 0,
+ "leaves_reused": 0,
+ "seconds": 5.8,
+ "pubkey": "9c05ce79d0bfe037953b11f168069e5a2228e9b7c5804e97380308a017d8dec41f55f5201a4dcb526de83ec80100c90a"
+}

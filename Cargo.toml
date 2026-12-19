@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = ["adapters/bdk-wallet", "adapters/bdk-guard", "adapters/bdk-verify", "watch/chainwatch"]
+
+# Same patch as bdk-dev's own workspace.
+[patch.crates-io]
+miniscript = { git = "https://github.com/shrincsnet/rust-miniscript-dev", branch = "p2mr" }

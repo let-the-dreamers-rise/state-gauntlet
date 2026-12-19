@@ -1,0 +1,15 @@
+{
+ "schedule": "crash",
+ "signer": "hashsig-cpp",
+ "options": [],
+ "rounds": 120,
+ "killed_mid_sign": 86,
+ "victim_signatures_released": 34,
+ "counters_burned_by_kills": 1,
+ "signatures_released": 154,
+ "refused": 0,
+ "stateless": 0,
+ "leaves_reused": 0,
+ "seconds": 4.4,
+ "pubkey": "cdb2e0d0f873ce5326e87cf7dec48de868ba5faeb06afbd6036cb12fc80f78a82328ab54e16497ba039cd048d91392d2"
+}

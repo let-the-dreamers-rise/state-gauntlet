@@ -1,0 +1,91 @@
+{
+ "scan": {
+  "api": "https://mempool.shrincsnet.com/api",
+  "first": 0,
+  "last": 3476,
+  "fetched_utc": "2026-12-14 20:17",
+  "blocks": 3477,
+  "blocks_with_transactions": 1788,
+  "transactions": 11078,
+  "p2mr_spending_transactions": 10101,
+  "stateless_signature_elements": 6979,
+  "transactions_with_a_possible_stateful_signature": 3839,
+  "dense_blocks_sampled": 903,
+  "skipped_unresolved_prevout": 2,
+  "transactions_not_read_in_dense_blocks": 560370,
+  "dense_threshold": 60
+ },
+ "signatures": {
+  "stateful": 1693,
+  "stateless": 13,
+  "unverified": 10303
+ },
+ "shrincs_keys_with_stateful_signatures": 359,
+ "keys_with_a_reused_leaf": 3,
+ "reused_leaves": [
+  {
+   "pubkey": "05e2bc9a013b154eb5d14b5d652d42e7478c40950124ace5d913af053f9b2759249b7a1139b31fdcd1f7deb0fac6efc5",
+   "leaf_height": 252,
+   "leaf_index": 0,
+   "signatures": 2,
+   "spends": [
+    {
+     "txid": "78db81df2f9a0fb26c1f7180d696110d971a1933cb2e1d537f1d39ea7c74eb78",
+     "input": 0,
+     "block": 2692,
+     "sighash": "dca5dc83652d6b737743fc4ee27d8ac37ba9b7c5fc25f91462667f67a03b811e"
+    },
+    {
+     "txid": "ccbec0e16ac34e578bf74fa81a8dea58b2910f5190909deb6eef115b81e07e9b",
+     "input": 0,
+     "block": 2692,
+     "sighash": "1092f0ea2b4bce33390c17b684c7156fbbdfaaf1efcc6b370def3e62feca196b"
+    }
+   ],
+   "forgery_cost_bits": 41.2
+  },
+  {
+   "pubkey": "8891d7e47171a6ac640318dbf80f831ec6075e376e920ea79a1075d39dd18cba69d496820730b2bf5c9f3dcfa9c30368",
+   "leaf_height": 252,
+   "leaf_index": 0,
+   "signatures": 2,
+   "spends": [
+    {
+     "txid": "95fe5ccad469d9c5160d7ed4e15b7022dbe29555700cfde1ef44ebbe90120a6f",
+     "input": 0,
+     "block": 3270,
+     "sighash": "7a8012860d0e346381ec295de944ca702ad3bbee9f818c3065fedea886ff6aba"
+    },
+    {
+     "txid": "8e3a99307ac133d6bf2cf65482e7af25e648ee7f280f2f34c16aa1f3465d03cc",
+     "input": 0,
+     "block": 3270,
+     "sighash": "01bfcbe2e20e2b8da2be72afbde5084bf05c5615174c56cea13d18a697d74f5d"
+    }
+   ],
+   "forgery_cost_bits": 37.1
+  },
+  {
+   "pubkey": "a8ae6188ed802771f77ab1429432812e4510b0b789fbe08285ff85802a39f78d887482ce8325acd51e59b2e1d38a1ee5",
+   "leaf_height": 254,
+   "leaf_index": 1,
+   "signatures": 2,
+   "spends": [
+    {
+     "txid": "cb1e223350e2bbc4d0a1b942fc80f28f1eaf89387a0c4a0cd12595bbdf36fc80",
+     "input": 0,
+     "block": 2811,
+     "sighash": "22cfec2bf21d2874f475cb7d5cb04508b72147fefc3d18927f95866fd953fd57"
+    },
+    {
+     "txid": "9157bc0fa2410c6b029ccdc6a536d1779e7746d69dbacaf93833f638e6a2701d",
+     "input": 0,
+     "block": 2827,
+     "sighash": "53bf4699dd7a663b01b8770c7649694e4275d8f6f1c84c29e1ea72d66b6eab8d"
+    }
+   ],
+   "forgery_cost_bits": 38.9
+  }
+ ],
+ "unverified_repeated_positions": []
+}

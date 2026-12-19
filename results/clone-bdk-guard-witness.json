@@ -1,0 +1,13 @@
+{
+ "schedule": "clone",
+ "signer": "bdk-guard-witness",
+ "options": [],
+ "signatures_before_copy": 5,
+ "signatures_per_device_after_copy": 4,
+ "signatures_released": 13,
+ "refused": 0,
+ "stateless": 0,
+ "leaves_reused": 0,
+ "seconds": 0.7,
+ "pubkey": "b5d61dc89a35d2c924b28c9760765da9903570ea654e0258f3dcc7bec7763dc3865d9812d513c64563dd01b279c793bd"
+}

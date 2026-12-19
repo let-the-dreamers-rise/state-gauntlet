@@ -1,0 +1,13 @@
+{
+ "schedule": "restore",
+ "signer": "bdk-guard-selfid",
+ "options": [],
+ "signatures_before_backup": 5,
+ "signatures_between_backup_and_restore": 4,
+ "signatures_released": 13,
+ "refused": 0,
+ "stateless": 4,
+ "leaves_reused": 0,
+ "seconds": 1.2,
+ "pubkey": "f329e3a317eee6a8a1a7357f69bc0488b2309be301e56cdaecef533ed51ffc0b58547ade15a7e94a05302bd8af8896e9"
+}

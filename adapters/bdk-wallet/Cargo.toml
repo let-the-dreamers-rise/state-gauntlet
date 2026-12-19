@@ -1,0 +1,9 @@
+[package]
+name = "sg-bdk-wallet"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+# shrincsnet/bdk-dev, branch shrincs-bip-0.2.0, pinned.
+bdk_wallet = { git = "https://github.com/shrincsnet/bdk-dev", rev = "6c7e049a3416cc3ff1b635511419d62daefa0aec" }

@@ -1,0 +1,8 @@
+[package]
+name = "sg-bdk-verify"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+bdk_shrincs = { git = "https://github.com/shrincsnet/bdk-dev", rev = "6c7e049a3416cc3ff1b635511419d62daefa0aec" }

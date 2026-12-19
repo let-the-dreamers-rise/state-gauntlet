@@ -1,0 +1,840 @@
+diff --git a/README.md b/README.md
+index b7b3929..b882d68 100644
+--- a/README.md
++++ b/README.md
+@@ -175,8 +175,13 @@ signatures forge. `StatefulKey` implements the BIP's requirements
+    existing state; opening one refuses to run without it and checks the
+    stored public key against the seed. A key whose state is lost signs
+    through `RestoredKey`, which has no stateful path.
+-4. **Serialized signing.** Signing on one key is mutually exclusive; wrap
+-   the `StateIO` in the advisory lock to exclude other processes.
++4. **Serialized signing.** Signing on one key is mutually exclusive. With
++   `filestate`, the counter is read, advanced and stored under an
++   exclusive lock on `<path>.lock`, so several processes that open the
++   same state file never sign with the same counter, and only one of them
++   can create it. Wrap the `StateIO` in the advisory lock to keep other
++   processes out altogether. A custom `StateIO` gets the same protection
++   by implementing `Locker` (Go) or `LockableStateIO` (C++).
+ 5. **Durable storage.** `filestate` writes to a temporary file, fsyncs,
+    renames and fsyncs the directory; a CRC32 trailer catches corruption.
+ 
+diff --git a/cpp/include/hashsig/filestate.h b/cpp/include/hashsig/filestate.h
+index 0634975..a02e76e 100644
+--- a/cpp/include/hashsig/filestate.h
++++ b/cpp/include/hashsig/filestate.h
+@@ -19,6 +19,12 @@
+ // after reboot: Read then sees the old body. That is safe for a counter
+ // written before each signature, because the signature from the lost update
+ // was never released.
++//
++// Cross-process exclusion: FileStateIO is a state::LockableStateIO. Lock
++// takes an exclusive flock on "<path>.lock" (the name advisorylock suggests,
++// so both mechanisms exclude each other), which shrincs::StatefulKey holds
++// across each read-advance-write of the counter. Two processes that open the
++// same state file therefore never sign with the same counter.
+ 
+ #ifndef HASHSIG_FILESTATE_H
+ #define HASHSIG_FILESTATE_H
+@@ -32,10 +38,13 @@ namespace hashsig::filestate {
+ 
+ // FileStateIO stores the body with a CRC32-IEEE trailer, written
+ // atomically via write-then-rename with a parent-directory fsync.
+-class FileStateIO final : public state::StateIO
++class FileStateIO final : public state::LockableStateIO
+ {
+ public:
+     explicit FileStateIO(std::string path) : path_(std::move(path)) {}
++    FileStateIO(const FileStateIO&) = delete;
++    FileStateIO& operator=(const FileStateIO&) = delete;
++    ~FileStateIO() override;
+ 
+     const std::string& path() const { return path_; }
+ 
+@@ -47,8 +56,20 @@ public:
+     // Write calls WriteFile.
+     Status Write(ByteSpan data) override;
+ 
++    // Lock takes an exclusive advisory lock (flock) on "<path>.lock",
++    // creating the parent directory and the lock file if needed. It waits up
++    // to LOCK_WAIT_MS for another holder and then fails with
++    // Error::LockContended; Error::Unsupported on platforms without flock.
++    // It is not reentrant: StatefulKey serializes its calls.
++    Status Lock() override;
++    void Unlock() override;
++
++    // How long Lock waits for another holder before giving up.
++    static constexpr int LOCK_WAIT_MS = 10000;
++
+ private:
+     std::string path_;
++    int lock_fd_{-1};
+ };
+ 
+ // New returns a FileStateIO at path.
+diff --git a/cpp/include/hashsig/key.h b/cpp/include/hashsig/key.h
+index f3a1485..4192f5e 100644
+--- a/cpp/include/hashsig/key.h
++++ b/cpp/include/hashsig/key.h
+@@ -47,8 +47,11 @@ struct CounterState {
+ //
+ // Before each stateful signature it durably records the next counter (or,
+ // at the end of the 64-bit counter range, a record of exhaustion), and only
+-// then signs. Signing is serialized per key; wrap the StateIO in
+-// advisorylock::AdvisoryLockIO to exclude other processes.
++// then signs. Signing is serialized per key. If the StateIO is a
++// state::LockableStateIO (filestate::FileStateIO is), the counter is read,
++// advanced and stored under its lock, so other processes holding the same
++// state never get the same counter; wrap the StateIO in
++// advisorylock::AdvisoryLockIO to keep other processes out altogether.
+ class StatefulKey
+ {
+ public:
+diff --git a/cpp/include/hashsig/state.h b/cpp/include/hashsig/state.h
+index e7c4338..d5cb74d 100644
+--- a/cpp/include/hashsig/state.h
++++ b/cpp/include/hashsig/state.h
+@@ -52,6 +52,27 @@ public:
+     virtual Status Write(ByteSpan data) = 0;
+ };
+ 
++// LockableStateIO is a StateIO whose read-then-write sequences can be made
++// exclusive against every other holder of the same stored state, in this
++// process or another. shrincs::StatefulKey takes the lock around each
++// read-advance-write of the counter (and around creation), so two holders
++// of one state can never be handed the same counter.
++//
++// Contract:
++//   - Lock returns Ok() once the caller is the only holder; it may wait a
++//     bounded time and then fail with Error::LockContended. On failure the
++//     lock is not held.
++//   - Unlock releases the lock. It is only called after a successful Lock.
++//
++// A StateIO which is not lockable keeps the previous behavior: signing is
++// serialized within one StatefulKey only.
++class LockableStateIO : public StateIO
++{
++public:
++    virtual Status Lock() = 0;
++    virtual void Unlock() = 0;
++};
++
+ // Crc32 is CRC-32/IEEE (the polynomial of zlib and Go's hash/crc32).
+ std::uint32_t Crc32(ByteSpan data);
+ 
+diff --git a/cpp/src/filestate.cpp b/cpp/src/filestate.cpp
+index 17ac4d1..614fb03 100644
+--- a/cpp/src/filestate.cpp
++++ b/cpp/src/filestate.cpp
+@@ -8,8 +8,14 @@
+ 
+ #include <fcntl.h>
+ #include <sys/stat.h>
++#include <time.h>
+ #include <unistd.h>
+ 
++#if defined(__unix__) || defined(__APPLE__)
++#include <sys/file.h>
++#define HASHSIG_HAVE_FLOCK 1
++#endif
++
+ namespace hashsig::filestate {
+ namespace {
+ 
+@@ -69,6 +75,52 @@ Status FileStateIO::Write(ByteSpan data)
+     return WriteFile(path_, data);
+ }
+ 
++FileStateIO::~FileStateIO() { Unlock(); }
++
++Status FileStateIO::Lock()
++{
++    if (path_.empty() || lock_fd_ >= 0) return Error::InvalidArgument;
++#ifdef HASHSIG_HAVE_FLOCK
++    const std::string dir = ParentDir(path_);
++    std::error_code ec;
++    if (!std::filesystem::exists(dir, ec)) {
++        std::filesystem::create_directories(dir, ec);
++        if (ec) return Error::Io;
++        std::filesystem::permissions(dir, std::filesystem::perms::owner_all, ec);
++    }
++    const std::string lock_path = path_ + ".lock";
++    const int fd = ::open(lock_path.c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0600);
++    if (fd < 0) return Error::Io;
++    // Poll rather than block, so that a holder which never lets go (an
++    // advisorylock::AdvisoryLockIO on the same lock file, say) makes signing
++    // fail instead of hang.
++    for (int waited_ms = 0;; ++waited_ms) {
++        if (::flock(fd, LOCK_EX | LOCK_NB) == 0) break;
++        const int err = errno;
++        if (err == EINTR) continue;
++        if ((err != EWOULDBLOCK && err != EAGAIN) || waited_ms >= LOCK_WAIT_MS) {
++            ::close(fd);
++            return (err == EWOULDBLOCK || err == EAGAIN) ? Error::LockContended : Error::Io;
++        }
++        const struct timespec ts{0, 1000000};
++        ::nanosleep(&ts, nullptr);
++    }
++    lock_fd_ = fd;
++    return Ok();
++#else
++    return Error::Unsupported;
++#endif
++}
++
++void FileStateIO::Unlock()
++{
++    if (lock_fd_ < 0) return;
++    const int fd = lock_fd_;
++    lock_fd_ = -1;
++    // Closing the descriptor releases the flock.
++    ::close(fd);
++}
++
+ std::shared_ptr<state::StateIO> New(std::string path) { return std::make_shared<FileStateIO>(std::move(path)); }
+ 
+ Status WriteFile(const std::string& path, ByteSpan body)
+diff --git a/cpp/src/key.cpp b/cpp/src/key.cpp
+index 2f453c1..0b37be1 100644
+--- a/cpp/src/key.cpp
++++ b/cpp/src/key.cpp
+@@ -59,6 +59,35 @@ CounterState Advance(std::uint64_t counter)
+     if (counter == std::numeric_limits<std::uint64_t>::max()) return {counter, true};
+     return {counter + 1, false};
+ }
++
++// StateLock holds the exclusive lock of a state::LockableStateIO for the
++// length of one read-then-write of the state. For any other StateIO it does
++// nothing, and the caller is serialized by the StatefulKey mutex only.
++class StateLock
++{
++public:
++    explicit StateLock(state::StateIO* io) : lockable_(dynamic_cast<state::LockableStateIO*>(io))
++    {
++        if (lockable_ != nullptr) {
++            status_ = lockable_->Lock();
++            if (!status_) lockable_ = nullptr;
++        }
++    }
++    StateLock(const StateLock&) = delete;
++    StateLock& operator=(const StateLock&) = delete;
++    ~StateLock() { Release(); }
++
++    const Status& status() const { return status_; }
++    void Release()
++    {
++        if (lockable_ != nullptr) lockable_->Unlock();
++        lockable_ = nullptr;
++    }
++
++private:
++    state::LockableStateIO* lockable_;
++    Status status_{Ok()};
++};
+ } // namespace detail
+ 
+ StatefulKey::StatefulKey(const KeyPair& kp, Structure st, std::shared_ptr<state::StateIO> io)
+@@ -79,6 +108,13 @@ Result<std::unique_ptr<StatefulKey>> StatefulKey::Create(ByteSpan seed, Structur
+     if (!kp) return kp.error();
+     std::unique_ptr<StatefulKey> k(new StatefulKey(kp.value(), st, std::move(io)));
+     MemoryCleanse(kp.value().sk.data(), SECRET_KEY_SIZE);
++    // Check again and write under the state lock, so that two creators of
++    // one state cannot both start at counter 0.
++    detail::StateLock state_lock(k->io_.get());
++    if (!state_lock.status()) return state_lock.status().error();
++    auto recheck = k->io_->Read();
++    if (recheck) return Error::StateExists;
++    if (recheck.error() != Error::NotFound) return recheck.error();
+     if (auto w = k->WriteState(0, 0); !w) return w.error();
+     return k;
+ }
+@@ -145,6 +181,10 @@ Result<Bytes> StatefulKey::Sign(ByteSpan msg, ByteSpan ctx)
+     if (ctx.size() > MAX_CONTEXT_LEN) return Error::ContextTooLong;
+     std::lock_guard<std::mutex> lock(mu_);
+ 
++    // Read, advance and store under the state lock: no other holder of the
++    // state, in this process or another, can read the same counter.
++    detail::StateLock state_lock(io_.get());
++    if (!state_lock.status()) return state_lock.status().error();
+     auto cur = ReadState();
+     if (!cur) return cur.error();
+     const CounterState s = cur.value();
+@@ -152,8 +192,11 @@ Result<Bytes> StatefulKey::Sign(ByteSpan msg, ByteSpan ctx)
+         // Store, then sign.
+         const CounterState next = detail::Advance(s.counter);
+         if (auto w = WriteState(next.counter, next.exhausted ? STATE_FLAG_EXHAUSTED : 0); !w) return w.error();
++        // The counter is consumed for good; signing needs no lock.
++        state_lock.Release();
+         return shrincs::Sign(msg, ctx, sk_, s.counter, std::nullopt);
+     }
++    state_lock.Release();
+     return SignStateless(msg, ctx, sk_);
+ }
+ 
+diff --git a/cpp/tests/key_test.cpp b/cpp/tests/key_test.cpp
+index efc6561..2d931ea 100644
+--- a/cpp/tests/key_test.cpp
++++ b/cpp/tests/key_test.cpp
+@@ -15,6 +15,7 @@
+ #include <set>
+ #include <thread>
+ 
++#include <sys/wait.h>
+ #include <unistd.h>
+ 
+ using namespace hashsig;
+@@ -304,6 +305,108 @@ TEST(stateful_key_with_file_state)
+     std::filesystem::remove_all(dir);
+ }
+ 
++// Several processes open the same state file, each with its own FileStateIO
++// and StatefulKey as separate wallet processes would, and sign at the same
++// moment. No counter may be handed out twice. For an unbalanced tree the
++// first signature byte (the leaf height) identifies the counter.
++TEST(file_state_excludes_other_processes)
++{
++    constexpr int PROCS = 4;
++    constexpr int SIGS = 25;
++    auto dir = TempDir("procs");
++    const std::string path = (dir / "key.state").string();
++    {
++        auto k = StatefulKey::Create(TestSeed(21), Structure::Unbalanced(200), filestate::New(path));
++        REQUIRE(k.ok());
++    }
++    int start[2];
++    int out[2];
++    REQUIRE(::pipe(start) == 0);
++    REQUIRE(::pipe(out) == 0);
++    std::vector<pid_t> children;
++    for (int p = 0; p < PROCS; ++p) {
++        const pid_t pid = ::fork();
++        REQUIRE(pid >= 0);
++        if (pid == 0) {
++            ::close(start[1]);
++            ::close(out[0]);
++            auto k = StatefulKey::Open(TestSeed(21), filestate::New(path));
++            if (!k.ok()) ::_exit(2);
++            char go;
++            if (::read(start[0], &go, 1) != 0) ::_exit(3); // wait for the parent to close the pipe
++            for (int i = 0; i < SIGS; ++i) {
++                const Bytes msg{static_cast<std::uint8_t>(p), static_cast<std::uint8_t>(i)};
++                auto sig = k.value()->Sign(msg, {});
++                if (!sig.ok()) ::_exit(4);
++                if (::write(out[1], sig.value().data(), 1) != 1) ::_exit(5);
++            }
++            ::_exit(0);
++        }
++        children.push_back(pid);
++    }
++    ::close(start[0]);
++    ::close(out[1]);
++    ::close(start[1]); // every child starts signing now
++    std::vector<std::uint8_t> heights;
++    std::uint8_t b;
++    while (::read(out[0], &b, 1) == 1) heights.push_back(b);
++    ::close(out[0]);
++    for (pid_t pid : children) {
++        int status = 0;
++        REQUIRE(::waitpid(pid, &status, 0) == pid);
++        CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
++    }
++    CHECK(heights.size() == static_cast<std::size_t>(PROCS * SIGS));
++    const std::set<std::uint8_t> distinct(heights.begin(), heights.end());
++    CHECK(distinct.size() == heights.size());   // no one-time leaf signed twice
++    CHECK(distinct.count(FXMSS_HEIGHT) == 0);   // all on the stateful path
++    auto k = StatefulKey::Open(TestSeed(21), filestate::New(path));
++    REQUIRE(k.ok());
++    auto ctr = k.value()->Counter();
++    REQUIRE(ctr.ok());
++    CHECK(ctr.value().counter == static_cast<std::uint64_t>(PROCS * SIGS));
++    std::filesystem::remove_all(dir);
++}
++
++// Two processes creating a key over the same state file cannot both start
++// at counter 0: exactly one creation succeeds.
++TEST(file_state_create_is_exclusive)
++{
++    constexpr int PROCS = 4;
++    auto dir = TempDir("create");
++    const std::string path = (dir / "key.state").string();
++    int start[2];
++    REQUIRE(::pipe(start) == 0);
++    std::vector<pid_t> children;
++    for (int p = 0; p < PROCS; ++p) {
++        const pid_t pid = ::fork();
++        REQUIRE(pid >= 0);
++        if (pid == 0) {
++            ::close(start[1]);
++            char go;
++            if (::read(start[0], &go, 1) != 0) ::_exit(3);
++            auto k = StatefulKey::Create(TestSeed(22), Structure::Unbalanced(8), filestate::New(path));
++            if (k.ok()) ::_exit(0);
++            ::_exit(k.error() == Error::StateExists ? 10 : 4);
++        }
++        children.push_back(pid);
++    }
++    ::close(start[0]);
++    ::close(start[1]);
++    int created = 0;
++    int refused = 0;
++    for (pid_t pid : children) {
++        int status = 0;
++        REQUIRE(::waitpid(pid, &status, 0) == pid);
++        REQUIRE(WIFEXITED(status));
++        if (WEXITSTATUS(status) == 0) ++created;
++        if (WEXITSTATUS(status) == 10) ++refused;
++    }
++    CHECK(created == 1);
++    CHECK(refused == PROCS - 1);
++    std::filesystem::remove_all(dir);
++}
++
+ // The stored state is shared with the Go implementation, so a state file
+ // written by one opens in the other. Both test suites pin the same file
+ // bytes: a UXMSS depth-1 key for seed TestSeed(11) after one stateful
+diff --git a/go/shrincs/key.go b/go/shrincs/key.go
+index a526c36..b959ad0 100644
+--- a/go/shrincs/key.go
++++ b/go/shrincs/key.go
+@@ -57,7 +57,10 @@ func GenerateSeed() ([]byte, error) {
+ // Before each stateful signature it durably records the next counter (or,
+ // at the end of the 64-bit counter range, a record of exhaustion), and
+ // only then signs (BIP "On Managing State"). Signing is serialized per
+-// key; wrap the StateIO in advisorylock to exclude other processes.
++// key. If the StateIO is a state.Locker (filestate is), the counter is
++// read, advanced and stored under its lock, so other processes holding
++// the same state never get the same counter; wrap the StateIO in
++// advisorylock to keep other processes out altogether.
+ type StatefulKey struct {
+ 	mu        sync.Mutex
+ 	sk        []byte
+@@ -84,12 +87,40 @@ func NewStatefulKey(seed []byte, st Structure, io state.StateIO) (*StatefulKey,
+ 		return nil, err
+ 	}
+ 	k := &StatefulKey{sk: sk, pk: pk, structure: st, io: io}
++	// Check again and write under the state lock, so that two creators of
++	// one state cannot both start at counter 0.
++	unlock, err := lockState(io)
++	if err != nil {
++		return nil, err
++	}
++	defer unlock()
++	if _, err := io.Read(); err == nil {
++		return nil, ErrStateExists
++	} else if !errors.Is(err, fs.ErrNotExist) {
++		return nil, err
++	}
+ 	if err := k.write(0, 0); err != nil {
+ 		return nil, err
+ 	}
+ 	return k, nil
+ }
+ 
++// lockState takes the exclusive lock of a state.Locker for the length of
++// one read-then-write of the state and returns the function releasing it.
++// For any other StateIO it does nothing, and the caller is serialized by
++// the StatefulKey mutex only.
++func lockState(io state.StateIO) (unlock func(), err error) {
++	l, ok := io.(state.Locker)
++	if !ok {
++		return func() {}, nil
++	}
++	if err := l.Lock(); err != nil {
++		return nil, err
++	}
++	var once sync.Once
++	return func() { once.Do(func() { _ = l.Unlock() }) }, nil
++}
++
+ // OpenStatefulKey resumes the key whose state io holds. It regenerates
+ // the key pair from seed and the stored structure and checks it against
+ // the stored public key.
+@@ -169,6 +200,13 @@ func (k *StatefulKey) Sign(msg, ctx []byte) ([]byte, error) {
+ 	k.mu.Lock()
+ 	defer k.mu.Unlock()
+ 
++	// Read, advance and store under the state lock: no other holder of the
++	// state, in this process or another, can read the same counter.
++	unlock, err := lockState(k.io)
++	if err != nil {
++		return nil, err
++	}
++	defer unlock()
+ 	ctr, exhausted, err := k.read()
+ 	if err != nil {
+ 		return nil, err
+@@ -179,9 +217,12 @@ func (k *StatefulKey) Sign(msg, ctx []byte) ([]byte, error) {
+ 			if err := k.write(advance(ctr)); err != nil {
+ 				return nil, err
+ 			}
++			// The counter is consumed for good; signing needs no lock.
++			unlock()
+ 			return Sign(msg, ctx, k.sk, &ctr, nil)
+ 		}
+ 	}
++	unlock()
+ 	return signStateless(msg, ctx, k.sk)
+ }
+ 
+diff --git a/go/shrincs/key_test.go b/go/shrincs/key_test.go
+index 30ee50f..6b1041b 100644
+--- a/go/shrincs/key_test.go
++++ b/go/shrincs/key_test.go
+@@ -4,9 +4,11 @@ import (
+ 	"bytes"
+ 	"encoding/hex"
+ 	"errors"
++	"io"
+ 	"io/fs"
+ 	"math"
+ 	"os"
++	"os/exec"
+ 	"path/filepath"
+ 	"sync"
+ 	"testing"
+@@ -313,3 +315,166 @@ func TestSignRejectsLongContext(t *testing.T) {
+ 		t.Fatalf("err = %v", err)
+ 	}
+ }
++
++// The two tests below run this test binary again as helper processes, each
++// of which opens the same state file with its own FileStateIO and
++// StatefulKey, as separate wallet processes would. HASHSIG_HELPER selects
++// the helper's role; without it the helper test is skipped.
++const (
++	helperProcs = 4
++	helperSigs  = 25
++)
++
++func TestHelperProcess(t *testing.T) {
++	mode := os.Getenv("HASHSIG_HELPER")
++	if mode == "" {
++		t.Skip("helper process for the cross-process tests")
++	}
++	path := os.Getenv("HASHSIG_HELPER_STATE")
++	switch mode {
++	case "sign":
++		k, err := OpenStatefulKey(testSeed(21), filestate.New(path))
++		if err != nil {
++			os.Exit(2)
++		}
++		// Wait for the parent to close stdin, so every helper starts together.
++		if _, err := io.ReadAll(os.Stdin); err != nil {
++			os.Exit(3)
++		}
++		out := make([]byte, 0, helperSigs)
++		for i := 0; i < helperSigs; i++ {
++			sig, err := k.Sign([]byte{os.Getenv("HASHSIG_HELPER_ID")[0], byte(i)}, nil)
++			if err != nil {
++				os.Exit(4)
++			}
++			out = append(out, sig[0])
++		}
++		if _, err := os.Stdout.Write([]byte(hex.EncodeToString(out))); err != nil {
++			os.Exit(5)
++		}
++		os.Exit(0)
++	case "create":
++		if _, err := io.ReadAll(os.Stdin); err != nil {
++			os.Exit(3)
++		}
++		_, err := NewStatefulKey(testSeed(22), Unbalanced(8), filestate.New(path))
++		switch {
++		case err == nil:
++			os.Exit(0)
++		case errors.Is(err, ErrStateExists):
++			os.Exit(10)
++		default:
++			os.Exit(4)
++		}
++	}
++	os.Exit(6)
++}
++
++// startHelpers starts helperProcs helper processes in the given mode and
++// releases them at the same moment. It returns each helper's stdout and
++// exit code.
++func startHelpers(t *testing.T, mode, path string) (outs [][]byte, codes []int) {
++	t.Helper()
++	type helper struct {
++		cmd   *exec.Cmd
++		stdin io.WriteCloser
++		out   *bytes.Buffer
++	}
++	var hs []helper
++	for p := 0; p < helperProcs; p++ {
++		cmd := exec.Command(os.Args[0], "-test.run=^TestHelperProcess$")
++		cmd.Env = append(os.Environ(), "HASHSIG_HELPER="+mode, "HASHSIG_HELPER_STATE="+path,
++			"HASHSIG_HELPER_ID="+string(rune('a'+p)))
++		stdin, err := cmd.StdinPipe()
++		if err != nil {
++			t.Fatal(err)
++		}
++		out := &bytes.Buffer{}
++		cmd.Stdout = out
++		if err := cmd.Start(); err != nil {
++			t.Fatal(err)
++		}
++		hs = append(hs, helper{cmd, stdin, out})
++	}
++	for _, h := range hs {
++		h.stdin.Close()
++	}
++	for _, h := range hs {
++		code := 0
++		if err := h.cmd.Wait(); err != nil {
++			var ee *exec.ExitError
++			if !errors.As(err, &ee) {
++				t.Fatal(err)
++			}
++			code = ee.ExitCode()
++		}
++		outs = append(outs, h.out.Bytes())
++		codes = append(codes, code)
++	}
++	return outs, codes
++}
++
++// Several processes sign with the same state file at the same moment. No
++// counter may be handed out twice. For an unbalanced tree the first
++// signature byte (the leaf height) identifies the counter.
++func TestFileStateExcludesOtherProcesses(t *testing.T) {
++	path := filepath.Join(t.TempDir(), "key.state")
++	if _, err := NewStatefulKey(testSeed(21), Unbalanced(200), filestate.New(path)); err != nil {
++		t.Fatal(err)
++	}
++	outs, codes := startHelpers(t, "sign", path)
++	seen := map[byte]bool{}
++	total := 0
++	for i, out := range outs {
++		if codes[i] != 0 {
++			t.Errorf("helper %d exited with %d", i, codes[i])
++		}
++		heights, err := hex.DecodeString(string(out))
++		if err != nil {
++			t.Fatalf("helper %d output: %v", i, err)
++		}
++		for _, h := range heights {
++			if h == FxmssHeight {
++				t.Errorf("helper %d signed statelessly", i)
++			}
++			if seen[h] {
++				t.Errorf("one-time leaf at height %d signed twice", h)
++			}
++			seen[h] = true
++			total++
++		}
++	}
++	if total != helperProcs*helperSigs {
++		t.Errorf("%d signatures, want %d", total, helperProcs*helperSigs)
++	}
++	k, err := OpenStatefulKey(testSeed(21), filestate.New(path))
++	if err != nil {
++		t.Fatal(err)
++	}
++	ctr, _, err := k.Counter()
++	if err != nil {
++		t.Fatal(err)
++	}
++	if ctr != helperProcs*helperSigs {
++		t.Errorf("counter %d, want %d", ctr, helperProcs*helperSigs)
++	}
++}
++
++// Two processes creating a key over the same state file cannot both start
++// at counter 0: exactly one creation succeeds.
++func TestFileStateCreateIsExclusive(t *testing.T) {
++	path := filepath.Join(t.TempDir(), "key.state")
++	_, codes := startHelpers(t, "create", path)
++	created, refused := 0, 0
++	for _, c := range codes {
++		switch c {
++		case 0:
++			created++
++		case 10:
++			refused++
++		}
++	}
++	if created != 1 || refused != helperProcs-1 {
++		t.Errorf("created %d, refused %d (exit codes %v); want 1 and %d", created, refused, codes, helperProcs-1)
++	}
++}
+diff --git a/go/state/filestate/filestate.go b/go/state/filestate/filestate.go
+index 29bef12..b08d1ff 100644
+--- a/go/state/filestate/filestate.go
++++ b/go/state/filestate/filestate.go
+@@ -15,6 +15,12 @@
+ // A crash between steps 3 and 4 may, on some filesystems, present the
+ // rename as un-applied after reboot — Read then sees the old body,
+ // which is safe (counters never go backwards).
++//
++// Cross-process exclusion: FileStateIO is a state.Locker. Lock takes an
++// exclusive flock on "<path>.lock" (the name advisorylock suggests, so
++// both mechanisms exclude each other), which shrincs.StatefulKey holds
++// across each read-advance-write of the counter. Two processes that open
++// the same state file therefore never sign with the same counter.
+ 
+ package filestate
+ 
+@@ -24,10 +30,22 @@ import (
+ 	"hash/crc32"
+ 	"os"
+ 	"path/filepath"
++	"time"
+ 
+ 	"github.com/andrepatta/hashsig/go/state"
+ )
+ 
++// ErrLockContended is returned by Lock when another holder still owns
++// the lock after LockWait.
++var ErrLockContended = errors.New("filestate: state lock is held by another holder")
++
++// ErrUnsupportedPlatform is returned by Lock on platforms without
++// advisory-lock support in Go's stdlib.
++var ErrUnsupportedPlatform = errors.New("filestate: platform has no advisory lock support")
++
++// LockWait is how long Lock waits for another holder before giving up.
++const LockWait = 10 * time.Second
++
+ // New returns a filesystem-backed StateIO at path, or nil if path is
+ // empty. The stateful key constructors reject a nil StateIO.
+ func New(path string) state.StateIO {
+@@ -42,6 +60,55 @@ func New(path string) state.StateIO {
+ // write-then-rename with parent-dir fsync.
+ type FileStateIO struct {
+ 	Path string
++
++	lockFile *os.File
++}
++
++// Lock takes an exclusive advisory lock (flock) on "<Path>.lock",
++// creating the parent directory and the lock file if needed. It waits up
++// to LockWait for another holder and then returns ErrLockContended. It
++// polls rather than blocks, so that a holder which never lets go (an
++// advisorylock.AdvisoryLockIO on the same lock file, say) makes signing
++// fail instead of hang. It is not reentrant: StatefulKey serializes its
++// calls.
++func (f *FileStateIO) Lock() error {
++	if f == nil || f.Path == "" {
++		return errors.New("filestate: nil or empty FileStateIO")
++	}
++	if f.lockFile != nil {
++		return errors.New("filestate: Lock on a locked FileStateIO")
++	}
++	if err := os.MkdirAll(filepath.Dir(f.Path), 0o700); err != nil {
++		return err
++	}
++	lf, err := os.OpenFile(f.Path+".lock", os.O_CREATE|os.O_RDWR, 0o600)
++	if err != nil {
++		return err
++	}
++	deadline := time.Now().Add(LockWait)
++	for {
++		err := tryLockExclusive(lf)
++		if err == nil {
++			f.lockFile = lf
++			return nil
++		}
++		if !errors.Is(err, ErrLockContended) || !time.Now().Before(deadline) {
++			lf.Close()
++			return err
++		}
++		time.Sleep(time.Millisecond)
++	}
++}
++
++// Unlock releases the lock taken by Lock. Closing the descriptor
++// releases the flock.
++func (f *FileStateIO) Unlock() error {
++	if f == nil || f.lockFile == nil {
++		return nil
++	}
++	lf := f.lockFile
++	f.lockFile = nil
++	return lf.Close()
+ }
+ 
+ // Read loads and CRC-verifies the file body. Returns os.ErrNotExist
+diff --git a/go/state/filestate/lock_other.go b/go/state/filestate/lock_other.go
+new file mode 100644
+index 0000000..5509842
+--- /dev/null
++++ b/go/state/filestate/lock_other.go
+@@ -0,0 +1,13 @@
++//go:build !unix
++
++package filestate
++
++import "os"
++
++// tryLockExclusive is a stub on platforms without advisory-lock support
++// in Go's stdlib (primarily Windows and plan9). Lock fails with
++// ErrUnsupportedPlatform there; a silent no-op would defeat the point of
++// the lock.
++func tryLockExclusive(_ *os.File) error {
++	return ErrUnsupportedPlatform
++}
+diff --git a/go/state/filestate/lock_unix.go b/go/state/filestate/lock_unix.go
+new file mode 100644
+index 0000000..76752c8
+--- /dev/null
++++ b/go/state/filestate/lock_unix.go
+@@ -0,0 +1,30 @@
++//go:build unix
++
++package filestate
++
++import (
++	"errors"
++	"os"
++	"syscall"
++)
++
++// tryLockExclusive takes an exclusive non-blocking advisory lock on f
++// via syscall.Flock. Returns ErrLockContended when another holder
++// already owns the lock.
++func tryLockExclusive(f *os.File) error {
++	for {
++		err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
++		if err == nil {
++			return nil
++		}
++		if errors.Is(err, syscall.EINTR) {
++			continue
++		}
++		// Linux and the BSDs report a held lock as EWOULDBLOCK, macOS as
++		// EAGAIN (the same value on most systems).
++		if errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN) {
++			return ErrLockContended
++		}
++		return err
++	}
++}
+diff --git a/go/state/state.go b/go/state/state.go
+index 1edef9d..06e75ef 100644
+--- a/go/state/state.go
++++ b/go/state/state.go
+@@ -48,6 +48,24 @@ type StateIO interface {
+ 	Write(data []byte) error
+ }
+ 
++// Locker is implemented by a StateIO whose read-then-write sequences can
++// be made exclusive against every other holder of the same stored state,
++// in this process or another. shrincs.StatefulKey takes the lock around
++// each read-advance-write of the counter (and around creation), so two
++// holders of one state can never be handed the same counter.
++//
++// Contract:
++//   - Lock returns nil once the caller is the only holder; it may wait a
++//     bounded time and then fail. On failure the lock is not held.
++//   - Unlock releases the lock. It is only called after a successful Lock.
++//
++// A StateIO which is not a Locker keeps the previous behavior: signing
++// is serialized within one StatefulKey only.
++type Locker interface {
++	Lock() error
++	Unlock() error
++}
++
+ // AppendCRC returns body with its CRC32-IEEE trailer appended. Exposed
+ // so custom StateIO implementations can produce the same on-disk wire
+ // shape, keeping the CRC trailer protective even when the bytes live
