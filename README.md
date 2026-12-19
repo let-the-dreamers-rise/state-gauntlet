@@ -29,6 +29,9 @@ and the signer's own verifier accept. Times are on 4 CPU cores, no GPU.
 Restore and clone are documented as unprotected by both projects. The kit shows what that costs, and the guard shows
 a way out.
 
+The research this builds on (state management for hash-based signatures since 2016, RFC 10033, rollback protection,
+crash consistency) is listed with what each source leaves open in [docs/PROPOSAL.md](docs/PROPOSAL.md).
+
 ## Layout
 
 - `oracle/` finds reused one-time keys in a set of signatures, counts the exact forgery cost and forges.

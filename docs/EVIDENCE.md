@@ -18,6 +18,16 @@ how many grinding hashes a forger needs once a one-time leaf has signed more tha
 The grinder (`oracle/grind.c`) does 70 million hashes a second on this 4-core cloud machine, so the median
 two-signature case is about 1.5 hours here. No GPU was used.
 
+Earlier work on this number (added 19 Dec). That two signatures from one Winternitz key allow practical forgeries
+was shown for the checksum encoding by Groot Bruinderink and Hülsing (SAC 2017, eprint 2016/1042) and corrected by
+Fluhrer (eprint 2023/1905), who found that the cost varies widely between message pairs. For the constant-sum
+encoding with these parameters, L. Tajan of Project Eleven published a simulation on 4 December 2026: about 34 bits
+"on average over the pairs", from 1,000 random pairs. Our count is exact for each pair and agrees with it:
+`oracle/compare_published.py` over 1,000 pairs gives 2^33.5 when the success probability is averaged over pairs
+(easy pairs dominate that average) and a median of 2^38.4, range 2^26.0 to 2^53.4
+(`results/cost-two-signatures-1000-pairs.json`). So the cost claim is not new. What section 2 adds is the forgery
+itself, accepted by two verifiers. We found no published executed forgery against a SHRINCS verifier (searched 19 Dec).
+
 ## 2. Forged signatures that real verifiers accept
 
 `oracle/forge.py` plays a victim that signs with the same counter twice or three times, then forges a signature

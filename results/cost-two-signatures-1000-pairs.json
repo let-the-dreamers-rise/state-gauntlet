@@ -1,0 +1,14 @@
+{
+ "parameters": {
+  "chains": 32,
+  "w": 16,
+  "constant_sum": 240
+ },
+ "pairs": 1000,
+ "seed": 2026,
+ "median_bits": 38.4,
+ "min_bits": 26.0,
+ "max_bits": 53.4,
+ "bits_of_average_success_probability": 33.5,
+ "published_for_comparison": "about 34 bits on average over 1,000 pairs (Tajan, Project Eleven, 4 Dec 2026)"
+}
