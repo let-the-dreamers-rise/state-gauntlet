@@ -135,7 +135,8 @@ Ashwin Goyal builds test harnesses that find defects in other people's implement
 
 - bitcoin/bips #2273: corrections to the BIP-360 reference material, merged September 2026 with ACKs from the BIP's author and Jon Atack.
 - FilOz merged four fixes after report pdp#314 on Filecoin's proof-of-data-possession contracts.
-- tetherto/wdk-wallet-btc #141, Sourcify #3141, KyberSwap #1879, x402 #3674: merged fixes, October and November 2026.
+- tetherto/wdk-wallet-btc #141, ethereum/clear-signing-erc7730-registry #3141, KyberSwap #1879, x402 #3674: merged fixes, October and November 2026.
+- block/goose #14059: a security fix (Unicode tags in MCP tool definitions are now sanitised at discovery), merged 11 December 2026.
 
 Portfolio: https://ashwin-goyal-portfolio.vercel.app/
 
