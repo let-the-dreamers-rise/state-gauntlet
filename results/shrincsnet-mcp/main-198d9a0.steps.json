@@ -1,0 +1,212 @@
+[
+ {
+  "step": "1 first send with shrincs_counter 0",
+  "txid": "f74e41ef7f5c365816f32e64e3a804316be9b70953fdad5521ceabcbe0364e8f",
+  "counters_used": [
+   0
+  ],
+  "next": 1,
+  "sizes": [
+   549
+  ]
+ },
+ {
+  "step": "2 counter 0 again, first send still unconfirmed and not yet indexed",
+  "txid": "924893de5cd4b17eb71b6b3d891e0a4a4914044d56d2842c1217d4e1a768187d",
+  "counters_used": [
+   0
+  ],
+  "next": 1,
+  "sizes": [
+   549
+  ]
+ },
+ {
+  "step": "3 counter 0 again, after confirmation",
+  "txid": "780b05f337e8237754980794d2b7c3310b72ae6d8f1e1b67b254d164695c97a3",
+  "counters_used": [
+   0,
+   1
+  ],
+  "next": 2,
+  "sizes": [
+   549,
+   565
+  ]
+ },
+ {
+  "step": "4 wallet_status"
+ },
+ {
+  "step": "5 send with the next counter (1)",
+  "txid": "83526e38ffbfa893a48bc3f92d4e2b134e5dcf034eb8fcfe63a649258b09238b",
+  "counters_used": [
+   1,
+   2
+  ],
+  "next": 3,
+  "sizes": [
+   565,
+   581
+  ]
+ },
+ {
+  "step": "6 send_all with counter 3 (several inputs)",
+  "txid": "fa48a6028b163e4c071324eadc5a4c63cc2fa04b0ed51cf0ebeb12d315b1830b",
+  "counters_used": [
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "next": 9,
+  "sizes": [
+   597,
+   613,
+   629,
+   645,
+   661,
+   678
+  ]
+ },
+ {
+  "step": "7 a counter inside the used range (3)",
+  "txid": "3fa83603b1a4ba4fad3c494c80dcaebe1f785b4969b45a17db75c632aac94359",
+  "counters_used": [
+   3
+  ],
+  "next": 4,
+  "sizes": [
+   597
+  ]
+ },
+ {
+  "step": "8 wallet_status"
+ },
+ {
+  "step": "9 sign with counter 12, do not broadcast",
+  "txid": "ec3769ec83256c324dac69ed2a98ba23adc0ff604c5404361f5167da416fc533",
+  "counters_used": [
+   12,
+   13
+  ],
+  "next": 14,
+  "sizes": [
+   742,
+   758
+  ]
+ },
+ {
+  "step": "10 counter 12 again, do not broadcast (the first was never sent, so no chain check can see it)",
+  "txid": "e5ecdde6a3388d30087732a69cfa366cef764ea7a56e587b21b3928e3785df7b",
+  "counters_used": [
+   12
+  ],
+  "next": 13,
+  "sizes": [
+   742
+  ]
+ },
+ {
+  "step": "11 stateless send (no counter)",
+  "txid": "36c913d7854c7834421b0f704a92681a0e7518117dadc1033ae2db7f860ea193",
+  "counters_used": [],
+  "next": null,
+  "sizes": [
+   5778,
+   5778
+  ]
+ },
+ {
+  "step": "12 ECC leaf send",
+  "txid": "4457294871f61ae79d08ecaf73d33073661c132ac728f835e1c48c20494ff102",
+  "counters_used": [],
+  "next": null,
+  "sizes": [
+   132
+  ]
+ },
+ {
+  "step": "13 hybrid: first send with counter 0",
+  "txid": "1eb15b264e3b52648c3e8bc7c005f5610160c27dd3ecf5e52934ece23e5d219b",
+  "counters_used": [
+   0
+  ],
+  "next": 1,
+  "sizes": [
+   681
+  ]
+ },
+ {
+  "step": "14 hybrid: counter 0 again",
+  "txid": "1af24ce4cd8216abdac2c3a954931d041f17f369f220d914679c6f6fed1dc7f8",
+  "counters_used": [
+   0
+  ],
+  "next": 1,
+  "sizes": [
+   681
+  ]
+ },
+ {
+  "step": "15 last counter (64)",
+  "txid": "a5cd99a0b59e0354802ce8d04c6df52e8b419f28db61588e41e147bf0b958bca",
+  "counters_used": [
+   64
+  ],
+  "next": 65,
+  "sizes": [
+   1564
+  ]
+ },
+ {
+  "step": "16 any counter after the last one was used",
+  "txid": "11acf695d59a5c41160314b7e36b622e3ef31d82dffb8931d383ccb25031d856",
+  "counters_used": [
+   3
+  ],
+  "next": 4,
+  "sizes": [
+   597
+  ]
+ },
+ {
+  "step": "17 stateless still works",
+  "txid": "c42ce6fd92247941fc9758090e227443babf7b2afea26b77fcf5984c603c66ac",
+  "counters_used": [],
+  "next": null,
+  "sizes": [
+   5778,
+   5778
+  ]
+ },
+ {
+  "step": "18 same counter from callers at the same moment",
+  "2 callers, explorer lag off": {
+   "rounds": 20,
+   "rounds_with_counter_0_signed_twice_or_more": 17,
+   "accepted_transactions": 37,
+   "refused_or_rejected": 3
+  },
+  "4 callers, explorer lag off": {
+   "rounds": 20,
+   "rounds_with_counter_0_signed_twice_or_more": 20,
+   "accepted_transactions": 55,
+   "refused_or_rejected": 25
+  },
+  "2 callers, explorer lag on": {
+   "rounds": 20,
+   "rounds_with_counter_0_signed_twice_or_more": 15,
+   "accepted_transactions": 35,
+   "refused_or_rejected": 5
+  },
+  "4 callers, explorer lag on": {
+   "rounds": 20,
+   "rounds_with_counter_0_signed_twice_or_more": 19,
+   "accepted_transactions": 55,
+   "refused_or_rejected": 25
+  }
+ }
+]

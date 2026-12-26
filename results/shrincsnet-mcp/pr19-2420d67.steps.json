@@ -1,0 +1,197 @@
+[
+ {
+  "step": "1 first send with shrincs_counter 0",
+  "txid": "9191bcfe977e72fffa9bfb6c31e2817f900b44caf9d46197204cd34a255fe14d",
+  "counters_used": [
+   0
+  ],
+  "next": 1,
+  "sizes": [
+   549
+  ]
+ },
+ {
+  "step": "2 counter 0 again, first send still unconfirmed and not yet indexed",
+  "txid": "b6af2d40248fa26d071ba98adf51e513c7fda9e9fd45b0fadd8b393998b6a7b9",
+  "counters_used": [
+   0
+  ],
+  "next": 1,
+  "sizes": [
+   549
+  ]
+ },
+ {
+  "step": "3 counter 0 again, after confirmation",
+  "refused": "shrincs_counter 0 was already used by this wallet (transaction 9191bcfe977e72fffa9bfb6c31e2817f900b44caf9d46197204cd34a255fe14d); signing with it again would leak the one-time key. Nothing was signed. Use shrincs_counter 1 or higher (see wallet_status next_shrincs_counter), or omit shrincs_counter to sign statelessly."
+ },
+ {
+  "step": "4 wallet_status",
+  "next": 1,
+  "status_next": 1,
+  "counters_seen": [
+   0
+  ]
+ },
+ {
+  "step": "5 send with the next counter (1)",
+  "txid": "13650739aed2fd260183f3dce44497440411dbf9fe24f80d7ed6ebb4ddb6c2f9",
+  "counters_used": [
+   1
+  ],
+  "next": 2,
+  "sizes": [
+   565
+  ]
+ },
+ {
+  "step": "6 send_all with counter 2 (several inputs)",
+  "txid": "e75c2162363dd5bb88125ecbd547ff7bdd80f514b200d9924a27174a45de1e67",
+  "counters_used": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "next": 9,
+  "sizes": [
+   581,
+   597,
+   613,
+   629,
+   645,
+   661,
+   678
+  ]
+ },
+ {
+  "step": "7 a counter inside the used range (2)",
+  "refused": "shrincs_counter 2 was already used by this wallet (transaction e75c2162363dd5bb88125ecbd547ff7bdd80f514b200d9924a27174a45de1e67); signing with it again would leak the one-time key. Nothing was signed. Use shrincs_counter 9 or higher (see wallet_status next_shrincs_counter), or omit shrincs_counter to sign statelessly."
+ },
+ {
+  "step": "8 wallet_status",
+  "next": 9,
+  "status_next": 9,
+  "counters_seen": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ]
+ },
+ {
+  "step": "9 sign with counter 12, do not broadcast",
+  "txid": "8e293815523829f3e01b3be9cd869ebbe6861e8c0f2cbf60f303d2b134d03774",
+  "counters_used": [
+   12
+  ],
+  "next": 13,
+  "sizes": [
+   742
+  ]
+ },
+ {
+  "step": "10 counter 12 again, do not broadcast (the first was never sent, so no chain check can see it)",
+  "txid": "b42d3b752dc58c820cf11c427098045630cc17e588d4c48ece57736bf2153adb",
+  "counters_used": [
+   12
+  ],
+  "next": 13,
+  "sizes": [
+   742
+  ]
+ },
+ {
+  "step": "11 stateless send (no counter)",
+  "txid": "32622b2e8773208672457dc57dfd70aa22fdb23145be85df400b947426332472",
+  "counters_used": [],
+  "next": null,
+  "sizes": [
+   5778
+  ]
+ },
+ {
+  "step": "12 ECC leaf send",
+  "txid": "de68aeb57d761a49700b980c904be084201ebe56da28d41f980453f64d4a9671",
+  "counters_used": [],
+  "next": null,
+  "sizes": [
+   132,
+   132
+  ]
+ },
+ {
+  "step": "13 hybrid: first send with counter 0",
+  "txid": "b8b9012bf83b9cde005303d8fbe9f849f89fba4084bbd678b31f070fc6087cf9",
+  "counters_used": [
+   0
+  ],
+  "next": 1,
+  "sizes": [
+   681
+  ]
+ },
+ {
+  "step": "14 hybrid: counter 0 again",
+  "refused": "shrincs_counter 0 was already used by this wallet (transaction b8b9012bf83b9cde005303d8fbe9f849f89fba4084bbd678b31f070fc6087cf9); signing with it again would leak the one-time key. Nothing was signed. Use shrincs_counter 1 or higher (see wallet_status next_shrincs_counter), or omit shrincs_counter to sign statelessly."
+ },
+ {
+  "step": "15 last counter (64)",
+  "txid": "fece7fefc3f7506f26aff6529fae284c032c4d346aba76a7293e266b9f704f39",
+  "counters_used": [
+   64
+  ],
+  "next": 65,
+  "sizes": [
+   1564
+  ]
+ },
+ {
+  "step": "16 any counter after the last one was used",
+  "refused": "shrincs_counter 3 is below a counter this wallet has already used (64), so it may have signed before. Nothing was signed. Use shrincs_counter 65 or higher (see wallet_status next_shrincs_counter), or omit shrincs_counter to sign statelessly."
+ },
+ {
+  "step": "17 stateless still works",
+  "txid": "aa3273a16c9f3014569f1b42990c9ec9e21990f65a78c3f446e88184bc9e6d25",
+  "counters_used": [],
+  "next": null,
+  "sizes": [
+   5778
+  ]
+ },
+ {
+  "step": "18 same counter from callers at the same moment",
+  "2 callers, explorer lag off": {
+   "rounds": 20,
+   "rounds_with_counter_0_signed_twice_or_more": 16,
+   "accepted_transactions": 36,
+   "refused_or_rejected": 4
+  },
+  "4 callers, explorer lag off": {
+   "rounds": 20,
+   "rounds_with_counter_0_signed_twice_or_more": 20,
+   "accepted_transactions": 55,
+   "refused_or_rejected": 25
+  },
+  "2 callers, explorer lag on": {
+   "rounds": 20,
+   "rounds_with_counter_0_signed_twice_or_more": 10,
+   "accepted_transactions": 30,
+   "refused_or_rejected": 10
+  },
+  "4 callers, explorer lag on": {
+   "rounds": 20,
+   "rounds_with_counter_0_signed_twice_or_more": 20,
+   "accepted_transactions": 55,
+   "refused_or_rejected": 25
+  }
+ }
+]

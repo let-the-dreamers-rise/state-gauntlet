@@ -1,0 +1,42 @@
+diff --git a/mcp/server.mjs b/mcp/server.mjs
+index ca6f425..4a7fc62 100644
+--- a/mcp/server.mjs
++++ b/mcp/server.mjs
+@@ -281,6 +281,19 @@ function seenShrincsCounters(spends, secrets, shrincsPubkey) {
+   return { used, next: used.size ? Math.max(...used.keys()) + 1 : 0 };
+ }
+ 
++// One wallet_send at a time per wallet. The counter guard reads the wallet's broadcast spends and
++// then signs, so two calls that overlap (a retry while the first is still running, two agents
++// with the same secrets) would both read the same history and both sign with the same counter.
++// Keyed by the address, held in memory only while a send is running: nothing about the wallet is
++// kept. It covers this process; it cannot order sends made through another server or tool.
++const sending = new Map();
++async function oneAtATime(address, fn) {
++  const run = (sending.get(address) ?? Promise.resolve()).then(fn);
++  const done = run.catch(() => {});
++  sending.set(address, done);
++  try { return await run; } finally { if (sending.get(address) === done) sending.delete(address); }
++}
++
+ // What each leaf of each wallet kind signs with.
+ const LEAVES = {
+   pqc: { pqc: 'shrincs(S): SHRINCS (key type 0x01, 49 B key)', ecc: 'p521(P): P-521 (66 B key, 132 B signature); invalid after the Tripwire trips' },
+@@ -562,7 +575,7 @@ Without shrincs_counter SHRINCS signs statelessly (5,777 B, always safe). With s
+     if (!wasm.WalletCore.isValidAddress(to)) throw new UserError('not a valid signet address');
+     if (leaf === 'ecc' && shrincs_counter != null) throw new UserError('shrincs_counter only applies to leaf "pqc"');
+     const core = openWallet(secrets);
+-    try {
++    try { return await oneAtATime(core.address(), async () => {
+       const { spends } = await syncWallet(core);
+       if (leaf === 'pqc' && shrincs_counter != null) {
+         // Refuse a counter at or below one this wallet has already signed with: signing twice
+@@ -598,7 +611,7 @@ Without shrincs_counter SHRINCS signs statelessly (5,777 B, always safe). With s
+         if (used.length) result.warning = 'Counters in shrincs_counters_used are now spent even though this transaction was not broadcast. Never reuse them.';
+       }
+       return result;
+-    } finally { core.free(); }
++    }); } finally { core.free(); }
+   }));
+ 
+   server.registerTool('wallet_export_backup', {

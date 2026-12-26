@@ -1,0 +1,28 @@
+{
+ "build": "pr19-2420d67",
+ "transactions_read": 185,
+ "inputs_not_verified": 0,
+ "signatures": {
+  "stateful": 188,
+  "stateless": 2
+ },
+ "keys_with_stateful_signatures": 83,
+ "keys_with_a_reused_one_time_key": 67,
+ "forgery_cost_bits_by_signatures_at_one_leaf": {
+  "2": {
+   "min": 30.8,
+   "max": 54.8,
+   "leaves": 41
+  },
+  "3": {
+   "min": 17.1,
+   "max": 30.9,
+   "leaves": 22
+  },
+  "4": {
+   "min": 16.4,
+   "max": 20.4,
+   "leaves": 4
+  }
+ }
+}

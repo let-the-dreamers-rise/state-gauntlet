@@ -1,0 +1,28 @@
+{
+ "build": "pr19-a543f58",
+ "transactions_read": 185,
+ "inputs_not_verified": 0,
+ "signatures": {
+  "stateful": 187,
+  "stateless": 2
+ },
+ "keys_with_stateful_signatures": 83,
+ "keys_with_a_reused_one_time_key": 68,
+ "forgery_cost_bits_by_signatures_at_one_leaf": {
+  "2": {
+   "min": 30.6,
+   "max": 49.5,
+   "leaves": 44
+  },
+  "3": {
+   "min": 16.3,
+   "max": 27.6,
+   "leaves": 19
+  },
+  "4": {
+   "min": 14.2,
+   "max": 21.2,
+   "leaves": 5
+  }
+ }
+}

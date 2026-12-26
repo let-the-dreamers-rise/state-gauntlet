@@ -1,0 +1,186 @@
+[
+ {
+  "step": "1 first send with shrincs_counter 0",
+  "txid": "6789dfb2b5c3916663473c2e29362969289aa267ce16b18b6b6ac26813590eb9",
+  "counters_used": [
+   0
+  ],
+  "next": 1,
+  "sizes": [
+   549
+  ]
+ },
+ {
+  "step": "2 counter 0 again, first send still unconfirmed and not yet indexed",
+  "refused": "shrincs_counter 0 was already used by this wallet (transaction 6789dfb2b5c3916663473c2e29362969289aa267ce16b18b6b6ac26813590eb9); signing with it again would leak the one-time key. Nothing was signed. Use shrincs_counter 1 or higher (see wallet_status next_shrincs_counter), or omit shrincs_counter to sign statelessly."
+ },
+ {
+  "step": "3 counter 0 again, after confirmation",
+  "refused": "shrincs_counter 0 was already used by this wallet (transaction 6789dfb2b5c3916663473c2e29362969289aa267ce16b18b6b6ac26813590eb9); signing with it again would leak the one-time key. Nothing was signed. Use shrincs_counter 1 or higher (see wallet_status next_shrincs_counter), or omit shrincs_counter to sign statelessly."
+ },
+ {
+  "step": "4 wallet_status",
+  "next": 1,
+  "status_next": 1,
+  "counters_seen": [
+   0
+  ]
+ },
+ {
+  "step": "5 send with the next counter (1)",
+  "txid": "95a89888d1bbeb07dcb1c2aaae7bd15af7d76aa2cb6288587c609a43d886566f",
+  "counters_used": [
+   1
+  ],
+  "next": 2,
+  "sizes": [
+   565
+  ]
+ },
+ {
+  "step": "6 send_all with counter 2 (several inputs)",
+  "txid": "bf742a4fb6e3a3a0ef29f0dfafc35d22634b877692137ab1427a73b70a43d1b3",
+  "counters_used": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "next": 8,
+  "sizes": [
+   581,
+   597,
+   613,
+   629,
+   645,
+   661
+  ]
+ },
+ {
+  "step": "7 a counter inside the used range (2)",
+  "refused": "shrincs_counter 2 was already used by this wallet (transaction bf742a4fb6e3a3a0ef29f0dfafc35d22634b877692137ab1427a73b70a43d1b3); signing with it again would leak the one-time key. Nothing was signed. Use shrincs_counter 8 or higher (see wallet_status next_shrincs_counter), or omit shrincs_counter to sign statelessly."
+ },
+ {
+  "step": "8 wallet_status",
+  "next": 8,
+  "status_next": 8,
+  "counters_seen": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ]
+ },
+ {
+  "step": "9 sign with counter 11, do not broadcast",
+  "txid": "854d0d4de8c30e24fe677691ba76c37e8e690ee1fd2cfb92cb6ae1967ded2ed5",
+  "counters_used": [
+   11
+  ],
+  "next": 12,
+  "sizes": [
+   726
+  ]
+ },
+ {
+  "step": "10 counter 11 again, do not broadcast (the first was never sent, so no chain check can see it)",
+  "txid": "c1d68c6d9da40b9279c2072c8bb4cf604b8ced92afd7c3238ca10bb4261ce8a8",
+  "counters_used": [
+   11
+  ],
+  "next": 12,
+  "sizes": [
+   726
+  ]
+ },
+ {
+  "step": "11 stateless send (no counter)",
+  "txid": "e312171fbde72c55de9f9cf2c8a78183cc19fa2267d473b14e0e9323490b35ca",
+  "counters_used": [],
+  "next": null,
+  "sizes": [
+   5778
+  ]
+ },
+ {
+  "step": "12 ECC leaf send",
+  "txid": "97f27f3de8542489dcba93cce890ca0946f83f36563b12102df0dc5e4671d6ef",
+  "counters_used": [],
+  "next": null,
+  "sizes": [
+   132
+  ]
+ },
+ {
+  "step": "13 hybrid: first send with counter 0",
+  "txid": "8b91e699c2cd22070590d2f8e3d2dba1d9ff827ff5b7c38d4c8e8b45cc664ee0",
+  "counters_used": [
+   0
+  ],
+  "next": 1,
+  "sizes": [
+   681
+  ]
+ },
+ {
+  "step": "14 hybrid: counter 0 again",
+  "refused": "shrincs_counter 0 was already used by this wallet (transaction 8b91e699c2cd22070590d2f8e3d2dba1d9ff827ff5b7c38d4c8e8b45cc664ee0); signing with it again would leak the one-time key. Nothing was signed. Use shrincs_counter 1 or higher (see wallet_status next_shrincs_counter), or omit shrincs_counter to sign statelessly."
+ },
+ {
+  "step": "15 last counter (64)",
+  "txid": "127410ad46297546a0b2986042dfe584629becdae35a4e8f0fdc2badb53ff32a",
+  "counters_used": [
+   64
+  ],
+  "next": 65,
+  "sizes": [
+   1564
+  ]
+ },
+ {
+  "step": "16 any counter after the last one was used",
+  "refused": "shrincs_counter 3 is below a counter this wallet has already used (64), so it may have signed before. Nothing was signed. Use shrincs_counter 65 or higher (see wallet_status next_shrincs_counter), or omit shrincs_counter to sign statelessly."
+ },
+ {
+  "step": "17 stateless still works",
+  "txid": "85c10c38e15b72502068c853573060fe74e92d3b62c49e55205b65b298ae6401",
+  "counters_used": [],
+  "next": null,
+  "sizes": [
+   5778
+  ]
+ },
+ {
+  "step": "18 same counter from callers at the same moment",
+  "2 callers, explorer lag off": {
+   "rounds": 20,
+   "rounds_with_counter_0_signed_twice_or_more": 14,
+   "accepted_transactions": 34,
+   "refused_or_rejected": 6
+  },
+  "4 callers, explorer lag off": {
+   "rounds": 20,
+   "rounds_with_counter_0_signed_twice_or_more": 19,
+   "accepted_transactions": 52,
+   "refused_or_rejected": 28
+  },
+  "2 callers, explorer lag on": {
+   "rounds": 20,
+   "rounds_with_counter_0_signed_twice_or_more": 16,
+   "accepted_transactions": 36,
+   "refused_or_rejected": 4
+  },
+  "4 callers, explorer lag on": {
+   "rounds": 20,
+   "rounds_with_counter_0_signed_twice_or_more": 19,
+   "accepted_transactions": 55,
+   "refused_or_rejected": 25
+  }
+ }
+]

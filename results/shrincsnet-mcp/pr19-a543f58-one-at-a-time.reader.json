@@ -1,0 +1,12 @@
+{
+ "build": "pr19-a543f58-one-at-a-time",
+ "transactions_read": 88,
+ "inputs_not_verified": 0,
+ "signatures": {
+  "stateful": 90,
+  "stateless": 2
+ },
+ "keys_with_stateful_signatures": 83,
+ "keys_with_a_reused_one_time_key": 0,
+ "forgery_cost_bits_by_signatures_at_one_leaf": {}
+}

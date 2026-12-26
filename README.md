@@ -38,6 +38,8 @@ crash consistency) is listed with what each source leaves open in [docs/PROPOSAL
   The judge is the BIP's own reference verifier.
 - `schedules/` the things done to a signer: `race`, `crash`, `restore`, `clone`, `stuck_lock`.
 - `adapters/` one small program per signer with three commands: `create`, `sign`, `verify`.
+- `adapters/shrincsnet-mcp/` runs the SHRINCSnet MCP wallet server end to end against a stand-in chain: the same
+  counter in sequence and from several callers at the same moment. See its README for the results.
 - `adapters/bdk-guard/` two defences written against bdk-dev's `StateStore` trait: a state file that knows it was
   copied or restored, and the BIP state guide's "several sites, never below the highest" rule.
 - `watch/` read-only scan of a P2MR test network for one-time keys that signed twice.
