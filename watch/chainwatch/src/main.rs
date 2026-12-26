@@ -5,7 +5,7 @@
 //!
 //! stdin, one transaction per line:   <txid> <raw tx hex> <spk hex>:<sats>,<spk hex>:<sats>,...
 //! stdout, one line per SHRINCS signature of a valid spend:
-//!   <txid> <input> <shrincs pubkey> stateful <leaf height> <leaf index> <sighash|-> <signature|->
+//!   <txid> <input> <shrincs pubkey> stateful <leaf height> <leaf index> <signed message|-> <signature|->
 //!   <txid> <input> <shrincs pubkey> stateless
 //!   <txid> <input> script:<leaf script>:<stack slot> unverified <leaf height> <leaf index> - <signature>
 //! stderr: inputs that are P2MR but did not verify, with the reason.
@@ -87,7 +87,10 @@ fn main() {
                             continue;
                         }
                         let Ok(sighash) = p2mr_sighash(&tx, index, &Prevouts::All(&prevouts), spend.leaf_hash, key, ty) else { continue };
-                        let message = sighash.to_byte_array();
+                        // The SHRINCS part of a hybrid signature signs the sighash followed by the
+                        // parts before it (secp256k1, P-521). For a plain element that is the sighash.
+                        let mut message = sighash.to_byte_array().to_vec();
+                        message.extend_from_slice(&element[..start]);
                         if scheme::verify(&message, sig, TAPSCRIPT_CONTEXT, pk) {
                             found = Some((hex(&message), hex(sig)));
                             break;
