@@ -23,13 +23,17 @@ Neither has an answer from a maintainer yet.
 | Guard prototype in this repository (`adapters/bdk-guard`) | safe | safe | safe | safe |
 
 The SHRINCSnet MCP wallet server is a third signer by other authors, tested through its own tools (26 December). With the counter guard
-proposed for it, a repeated counter is refused when calls come one after another, and two calls at the same moment are
-both signed in 14 to 19 of 20 rounds. A 15-line lock gives 0 of 80. See `adapters/shrincsnet-mcp`.
+proposed for it, a repeated counter is refused when calls come one after another, and two or four calls at the same moment
+get two or more spends with one counter accepted in 14 to 19 of 20 rounds. A 15-line lock gives 0 of 80; the pull
+request's author confirmed this with his own harness and took the lock into the pull request (commit 30c4b6e). See
+`adapters/shrincsnet-mcp`.
 
 On the first SHRINCSnet chain (blocks 0 to 3476, read on 14 December 2026, retired on 23 December) three of 359 keys
 with stateful signatures had a one-time key that signed two different transactions. Counted forgery cost: 2^37 to 2^41
 hash evaluations. Nothing was forged for those keys; see `results/watch-shrincsnet-0-3476.json`. One of the three was
-an accident its owner has described in public (shrincsnet/web issue 18).
+an accident its owner has described in public (shrincsnet/web issue 18); the other two are labelled stress tests. A
+public census of that chain up to block 3095 (shrincs.review FND-020904) lists four reused keys, and this sampled scan
+found two of them.
 
 On the new chain (restarted under Hashstone on 23 December 2026; blocks 0 to 2084 read on 26 and 27 December) the
 reader found 18,726 stateful signatures from 832 keys. The BIP reference verifier accepts every one, and no one-time

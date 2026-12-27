@@ -18,11 +18,11 @@ how many grinding hashes a forger needs once a one-time leaf has signed more tha
 |---|---|
 | 1 (correct use) | 2^128 |
 | 2 (one reuse) | median 2^38, measured range 2^27 to 2^51 over 200 message pairs |
-| 3 | about 2^24 to 2^28 |
+| 3 | median 2^24 (best 5% below 2^20, worst seen 2^34) |
 | 4 | about 2^18 |
 
 The grinder (`oracle/grind.c`) does 70 million hashes a second on this 4-core cloud machine, so the median
-two-signature case is about 1.5 hours here. No GPU was used.
+two-signature case (2^38.5 in `oracle/cost.py`'s sample) is about 1.5 hours here. No GPU was used.
 
 Earlier work on this number (added 19 Dec). That two signatures from one Winternitz key allow practical forgeries
 was shown for the checksum encoding by Groot Bruinderink and Hülsing (SAC 2017, eprint 2016/1042) and corrected by
@@ -65,7 +65,7 @@ unsafe default plus an example that omits the lock, not an undocumented bug. The
 Prior-art check done before any report (14 Dec):
 
 - hashsig tracker: issue #1 already reports the C++ `fsync` versus `F_FULLFSYNC` gap on macOS (found independently here, so it is NOT claimed); issue #2 (closed, not planned) covers a `Close()` race inside the lock wrapper and assumes the lock is in use. No issue or pull request covers the default path. No pull requests exist.
-- shrincs.review (AI review swarm, about 1,700 findings, none filed upstream): FND-014629 (octal-crypto, 13 Dec, accepted) already claims that concurrent `Sign` calls in hashsig reuse leaves, from reading the code at an older commit. It was not executed. So the claim itself is NOT ours. What is ours: the measured rate on the README example, the forged signature two verifiers accept, the creation race (four processes creating one key all succeed), the fix and the tests. The pull request text credits FND-014629 and FND-007179.
+- shrincs.review (AI review swarm, about 1,700 findings when read on 14 Dec, none filed upstream): FND-014629 (octal-crypto, 13 Dec, accepted) already claims that concurrent `Sign` calls in hashsig reuse leaves, from reading the code at an older commit. It was not executed. So the claim itself is NOT ours. What is ours: the measured rate on the README example, the forged signature two verifiers accept, the creation race (four processes creating one key all succeed), the fix and the tests. The pull request text credits FND-014629 and FND-007179.
 
 ### The fix (sent 19 Dec 2026: andrepatta/hashsig#3)
 
@@ -95,14 +95,14 @@ Every forgery below used exactly two signatures on one leaf, with no selection o
 Reading:
 
 - Both signers are safe against a process kill. bdk-dev is also safe against races.
-- No signer has any defence against a restored or copied state file. Each one says so in its docs ("never copy", "exclude from backups"). For a custodian that sentence is the whole problem: backups, VM snapshots, failover to a standby and disaster-recovery drills all restore or copy state. One restore plus four routine signatures gave a forgeable key in one to six minutes on a laptop-class machine.
+- Neither signer we ran has any defence against a restored or copied state file. Each one says so in its docs ("never copy", "exclude from backups"). For a custodian that sentence is the whole problem: backups, VM snapshots, failover to a standby and disaster-recovery drills all restore or copy state. One restore plus four routine signatures gave a forgeable key in one to six minutes on a laptop-class machine.
 - The fix for races does not help here, and it does not claim to.
-- Prior art: the review swarm noted by reading that hashsig's Go code re-reads the counter "with no rollback check" (FND-005144, accepted) and that two other libraries have no test for a restored state (FND-005501, FND-005890). None was executed. Among the 34 swarm findings that mention restore, backup, rollback, snapshot or clone, none is about restoring the BDK wallet store, whose documentation already says it is unprotected.
+- Prior art: the review swarm noted by reading that hashsig's Go code re-reads the counter "with no rollback check" (FND-005144, accepted) and that two other libraries have no test for a restored state (FND-005501, FND-005890). None built or ran a signer. FND-005144 includes a Python model of hashsig's reload path on which its author forged a one-time signature in 70,714 hash trials; the Go and C++ code itself was read, not run. Among the 34 swarm findings that mention restore, backup, rollback, snapshot or clone, none is about restoring the BDK wallet store, whose documentation already says it is unprotected.
 
 ### bdk-dev after a kill: documented behaviour, measured (NOT claimed as a bug)
 
 After the 16th kill in `stuck_lock.py`, a `<pubkey>.lock` file stayed behind and the wallet refused every later signature (`Locked`), with no fall-back to stateless signing. The source says this is on purpose (`FileStateStoreError::Locked`: the lock is left "on purpose: whether the counter was consumed is unknown", to be removed by hand). So this is a design choice, not a defect, and no issue is filed for it.
-What the kit adds is the measurement (one kill in about sixteen at a random moment makes the key unusable until an operator steps in; hashsig with a kernel lock never got stuck in 185 kills) and an argument worth offering to the maintainers: the state update is an atomic rename and the counter is returned only after it, so a kernel-released lock would be equally safe without the manual step. That is a suggestion for later, after the restore work, and only if they want it.
+What the kit adds is the measurement (one kill in about sixteen at a random moment makes the key unusable until an operator steps in; hashsig never got stuck: 185 kills in its default build, 187 with the kernel lock of pull request 3) and an argument worth offering to the maintainers: the state update is an atomic rename and the counter is returned only after it, so a kernel-released lock would be equally safe without the manual step. That is a suggestion for later, after the restore work, and only if they want it.
 Checked 14 Dec: bdk-dev issues (10 open; #15 is about `mark_exhausted` racing `reserve`), pull requests (0 open, 5 closed, none about the lock) and the review swarm's findings on this store (none about a kill leaving the lock).
 
 ## 5. A defence that was built and run the same day (prototype)
@@ -121,6 +121,8 @@ Same schedules, same oracle:
 | Second site outside the device | 0 reused; all 13 signatures stay compact | 0 reused; all stay compact | 0 reused | not run yet |
 | Second site copied together with the device (negative control) | 4 reused; forged in 2 s | 4 reused; forged in 14 s | | |
 | Self-identifying file plus second site copied with the device | 0 reused | 0 reused | | |
+
+A limit of the guard's kill run: all 120 kills landed before the counter was reserved (0 counters burned; the bdk-dev run burned 2), so the window between reserving a counter and releasing the signature was not hit in that run.
 
 What this does NOT cover, stated plainly:
 
@@ -148,17 +150,17 @@ What this does NOT cover, stated plainly:
 
 We did NOT forge for these keys. They belong to other people, even on a test network. Full transaction ids are in `results/watch-shrincsnet-0-3476.json`.
 
-What is known about the cause (added 26 Dec):
+What is known about the cause (added 26 Dec, corrected 27 Dec):
 
 - The second key is explained by its owner. [shrincsnet/web issue 18](https://github.com/shrincsnet/web/issues/18) reports that a script called the MCP wallet's `wallet_send` twice with counter 0 and names the same two transactions. Leaf height 254, index 1 is counter 0 of the tree that wallet creates. The scan had flagged the pair on its own.
-- The first and third keys use a tree three levels deep, which neither the MCP wallet nor the browser wallet creates. We do not know who made them or why. They may be deliberate tests, so they are not counted as accidents.
+- The first and third keys are stress tests. In each pair the two transactions carry a data output reading `SHRINCSBOOK:STRESS:memory:naive_reuse` and `SHRINCSBOOK:STRESS:memory:first_spend`. The labels were in our own saved copies and we did not read them until 27 December; an earlier version of this file called these two keys unexplained. Of our three, one is an accident and two are deliberate.
 - After the 14 December scan we found a blind spot in our own reader: for hybrid keys it could not recover the signed message, so a hybrid reuse would have gone unseen. It is fixed (commit b2bd764). Re-reading the saved scan gives the same report byte for byte: 32 hybrid signatures, none on a repeated position.
 
 Limits, stated plainly:
 
-- It is a lower bound. 903 blocks carry stress-test traffic (hundreds of 5.7 KB stateless spends each, 560,370 transactions); reading them through a public explorer would have loaded it for hours, so only the first page of each was read. A full census needs our own node.
+- It is a lower bound. 903 blocks carry stress-test traffic (hundreds of 5.7 KB stateless spends each, about 561,000 transactions); reading them through a public explorer would have loaded it for hours, so only the first page of each was read. A full census needs our own node.
 - 10,571 inputs use leaf forms the pinned wallet verifier has no template for (mostly 500-key stress scripts). Their 10,303 elements that are encoded like compact signatures show no repeated position under one script, but they were not verified against a key.
-- Prior art: an unreviewed public claim (shrincs.review FND-020904, received 14 Dec 04:30 UTC) says four positions were reused in blocks 0 to 3095 and gives no keys or transactions. Our scan finds two in that range and one more at block 3270, after it. We could not match the other two.
+- Prior art, corrected 27 Dec: shrincs.review FND-020904 (reported 14 Dec, accepted 15 Dec) is a census of every transaction in blocks 0 to 3095: 589,979 transactions and 349,208 stateful signatures. It lists four reused keys with transactions and counted costs of 2^38.9 to 2^43.6: the issue-18 accident, two labelled stress tests, and one unlabelled pair in block 2984. Our sampled scan found two of the four (the accident and the stress test in block 2692), missed the two in blocks 2982 and 2984, which are crowded blocks it only samples, and found one more labelled stress test at block 3270, after the census ends. When we first read that finding on 14 December it was unreviewed and we noted that it gave no keys or transactions; it gives them now. The census is its author's work. This scan adds the blocks after 3095 and shows what sampling through a public explorer costs: it missed half.
 
 ## 7. A third signer, and a fix that was tested instead of trusted (26 Dec)
 
@@ -176,7 +178,7 @@ Counted forgery cost from the accepted signatures on a543f58: 2^30.6 to 2^49.5 h
 Reading:
 
 - The guard is right as far as its author tested it, and it passes the mempool-only path that its author listed as not tested. The gap is the one a reader does not see and a schedule finds in minutes: read, then sign, then broadcast is not atomic.
-- Sent upstream as a [review comment on pull request 19](https://github.com/shrincsnet/web/pull/19#issuecomment-8106289454) on 26 December, with the patch. No reply yet.
+- Sent upstream as a [review comment on pull request 19](https://github.com/shrincsnet/web/pull/19#issuecomment-8106289454) on 26 December, with the patch. The pull request's author [replied the same day](https://github.com/shrincsnet/web/pull/19#issuecomment-8106693262). He reproduced the overlap with a separate harness of his own (the real server and wasm core against an in-memory stand-in): 15, 14, 19 and 18 of 20 rounds at a543f58 for two and four callers with and without explorer lag, and 0 of 20 in every row after taking the lock as commit 30c4b6e, credited to this review. He also fixed the counter-64 message. His stated limits: his stand-in does not verify signatures, and he did not run state-gauntlet or check the forgery cost figures. The repository's maintainers have not reviewed the pull request.
 - Limits: the lock covers one server process. Signing with `broadcast: false` twice still reuses a counter, which the pull request documents. The wallet tools are switched off on the live server since the restart, so this concerns code that will be reworked for Hashstone; the question it answers does not depend on the leaf rules.
 - Not ours: the report (issue 18), the guard (pull request 19) and the shadowed-variable bug in its first commit (found by a reviewer). Ours: the executed runs, the same-moment gap, the lock and its test.
 
@@ -197,7 +199,7 @@ Reading:
 
 So the result is a lower bound, as in section 6. It is also the expected result: no wallet signs on this chain yet, the spends come from the node's test framework, and a script that keeps its counter in memory for one run has no state to lose. The number worth having is the other one: three days after a consensus-rule change, an outside reader checks every stateful signature on the chain against the BIP's own verifier and none fails. Summary in `results/watch-hashstone-0-2084.json`.
 
-This is the reader of section 6 with a second rule set (about 130 lines of Rust and 40 of Python). The schedules, adapters and oracle needed no change. Five of these transactions are kept in `watch/fixtures/` and checked on every CI run.
+This is the reader of section 6 with a second rule set (about 130 lines of Rust and 80 of Python). The schedules, adapters and oracle needed no change. Five of these transactions are kept in `watch/fixtures/` and checked on every CI run.
 
 ## 9. What reading showed about signers not yet executed
 
@@ -208,6 +210,6 @@ This is the reader of section 6 with a second rule set (about 130 lines of Rust 
 
 - Power-loss schedule (needs a fault-injecting filesystem), the browser wallet, ledger_shrincs, shrincs-cpp, hashsig Go through the kit.
 - The restore defence beyond the prototype: rollback below the filesystem, real TPM and HSM back ends, and offering it to the BDK maintainers.
-- A maintainer's answer. None has come yet on the hashsig pull request (sent 19 Dec) or on the review comment at shrincsnet/web (sent 26 Dec).
+- A repository maintainer's answer. None has come yet on the hashsig pull request (sent 19 Dec). At shrincsnet/web the pull request's author confirmed and adopted the fix on 26 Dec (section 7); its maintainers have not reviewed it.
 - An adapter for a wallet that signs Hashstone spends. None exists yet (SHRINCSnet notes, 26 Dec); until one does, the node's test framework is the only signer.
 - A census of the new chain from our own node instead of the public explorer.
