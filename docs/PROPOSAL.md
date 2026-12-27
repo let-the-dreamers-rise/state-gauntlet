@@ -181,7 +181,7 @@ Ashwin Goyal builds test harnesses that find defects in other people's implement
 
 Portfolio: https://ashwin-goyal-portfolio.vercel.app/
 
-## Other funding and earlier contact
+## Other funding
 
 - No other funding has been received or applied for on this work.
 
