@@ -33,4 +33,11 @@ checks = dict(forged=f.get("found"), reference_accepts=f.get("reference_verifier
 print("forgery self-test:", checks)
 if not all(checks.values()):
     bad.append("forgery-q3")
+lines = [l.split() for l in (ROOT / "results" / "watch-hashstone-sample.lines").read_text().splitlines()]
+verified = [l for l in lines if l[3] == "stateful"]
+deep = [l for l in verified if 255 - int(l[4]) > 32]
+print("hashstone reader sample: %d signatures verified by the reference, %d deeper than 32 levels, %d not verified"
+      % (len(verified), len(deep), len(lines) - len(verified)))
+if len(verified) != 6 or len(lines) != 6 or len(deep) < 2:
+    bad.append("watch-hashstone-sample")
 sys.exit("unexpected: %s" % bad if bad else 0)

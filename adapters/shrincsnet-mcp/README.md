@@ -29,6 +29,8 @@ which count the keys whose one-time key signed two different messages and the ex
 
 ## Results, 26 December 2026
 
+Sent upstream the same day as a [review comment on pull request 19](https://github.com/shrincsnet/web/pull/19#issuecomment-8106289454).
+
 Files in `results/shrincsnet-mcp/`. "Signed again" means the server returned a second accepted transaction with a
 counter that had already signed.
 

@@ -1,0 +1,27 @@
+{
+ "scan": {
+  "api": "https://mempool.shrincsnet.com/api",
+  "first": 0,
+  "last": 2084,
+  "fetched_utc": "2026-12-27 00:24",
+  "blocks": 2085,
+  "blocks_with_transactions": 1643,
+  "transactions": 27366,
+  "p2mr_spending_transactions": 22358,
+  "stateless_signature_elements": 1303,
+  "transactions_with_a_possible_stateful_signature": 17229,
+  "dense_blocks_sampled": 428,
+  "skipped_unresolved_prevout": 9,
+  "transactions_not_read_in_dense_blocks": 58752,
+  "dense_threshold": 60,
+  "taproot_c2_spending_transactions": 4919
+ },
+ "signatures": {
+  "stateless": 148,
+  "stateful": 18726
+ },
+ "shrincs_keys_with_stateful_signatures": 832,
+ "keys_with_a_reused_leaf": 0,
+ "reused_leaves": [],
+ "unverified_repeated_positions": []
+}

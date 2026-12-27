@@ -3,7 +3,10 @@
 For verified signatures the exact forgery cost is counted from the two (or more) messages.
 This script never produces a forged signature: the keys on a public network belong to other people.
 
-usage: python3 -I reuse.py <shrincs-bip checkout> <txs file> <chainwatch output> <scan json> <report json>
+usage: python3 -I reuse.py <shrincs-bip checkout> <txs file> <chainwatch output> <scan json> <report json> [context]
+
+The context is the SHRINCS context string the network signs with: empty on the first SHRINCSnet chain,
+`bitcoin/tapscript` under Hashstone. It only matters for the cost count of a reused key.
 """
 import collections, json, sys
 from pathlib import Path
@@ -11,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "oracle"))
 import shrincs_oracle as O
 
 ref, txs, lines, scan, out = sys.argv[1:6]
-O.load(ref)
+O.load(ref, sys.argv[6].encode() if len(sys.argv) > 6 else b"")
 height = {}
 for l in open(txs):
     p = l.split()

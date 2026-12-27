@@ -1,7 +1,13 @@
-# state-gauntlet: executed evidence, 14 Dec 2026
+# state-gauntlet: executed evidence, 14 to 26 Dec 2026
 
 Everything below was run, not read. Source and raw results are in this repository.
 All keys are test keys made from fixed strings. Nothing was sent to any network.
+
+What changed between the two dates, so that each result can be read correctly:
+
+- On 23 December 2026 the SHRINCSnet test network was restarted from its genesis block to run Hashstone (BIP 360 P2MR plus bip-tapscript-c2). The chain scanned in section 6 is retired and the public explorer no longer serves its transactions. The scan's result file stays in this repository.
+- The wallets written for the first chain (the browser wallet, the MCP wallet tools, bdk-dev `feat/p2mr`) are switched off or must not be used on the new chain, because they place keys in leaf versions that now mean something else. Sections 2 to 5 test the SHRINCS signature and the state store underneath, which the restart did not change: SHRINCS itself is the same scheme under both rule sets, and the five signers were at the same commits on 26 December as on 14 December.
+- Sections 7 and 8 are from 26 December.
 
 ## 1. What one reuse costs (exact count, not an estimate)
 
@@ -40,6 +46,8 @@ on a message the victim never saw, using only the public key and the public sign
 
 Control: the forged signature is rejected for any other message. Reports: `oracle/forgery-q3.json`, `oracle/forgery-q2-pick200.json`.
 
+Re-run on 26 December against the reference at its current commit (SHRINCS/shrincs-bip f1af5a7), because BIP 363 changed after the first run (since 17 December the leaf index of a stateful signature takes at most 4 bytes): both forgeries are found and accepted again, in 3 s and 12 s. Reports: `results/forgery-q3-ref-f1af5a7.json`, `results/forgery-q2-pick200-ref-f1af5a7.json`.
+
 ## 3. First real signer: andrepatta/hashsig (C++), commit 9b5aed3
 
 Adapter `adapters/hashsig-cpp/signer.cpp` is the README's own "Stateful keys" example split into commands. The library is not patched.
@@ -61,7 +69,7 @@ Prior-art check done before any report (14 Dec):
 
 ### The fix (sent 19 Dec 2026: andrepatta/hashsig#3)
 
-Pull request: https://github.com/andrepatta/hashsig/pull/3 (opened 19 December 2026, waiting for the maintainer). The same change is kept here as `upstream/hashsig/default-cross-process-lock.patch`: 13 files, +588 −6, against 9b5aed3, in C++ and Go together as the project's rules ask. The file store now takes an exclusive kernel lock around read-advance-write and around key creation.
+Pull request: https://github.com/andrepatta/hashsig/pull/3 (opened 19 December 2026). As of 26 December it has no review and no comment; the repository's last commit is from 11 December. The same change is kept here as `upstream/hashsig/default-cross-process-lock.patch`: 13 files, +588 −6, against 9b5aed3, in C++ and Go together as the project's rules ask. The file store now takes an exclusive kernel lock around read-advance-write and around key creation.
 
 | Check | Before the fix | After the fix |
 |---|---|---|
@@ -121,9 +129,9 @@ What this does NOT cover, stated plainly:
 - Both layers catch operational mistakes, not an attacker who can write to every site.
 - Prior art: Rigidity/rue-shrincs checks, in memory while the store is open, that the file it writes is still the file it opened. The persistent record across restarts and the two-site rule as code were not found in any of the six code bases read, which are the five signers and the BIP reference implementation (grep for inode, birth time, machine id and VM generation id on 14 Dec). No claim of being first.
 
-## 6. It already happens on the live test network (read-only scan, 14 Dec, 20:17 UTC)
+## 6. It already happened on the first SHRINCSnet chain (read-only scan, 14 Dec, 20:17 UTC)
 
-`watch/scan.py` downloaded the confirmed transactions of SHRINCSnet (blocks 0 to 3476, the network is four days old) from its public explorer. `watch/chainwatch` checked every P2MR spend with bdk-dev's own `verify_p2mr_input` and recovered the exact message of each compact (stateful) signature. Nothing was signed or sent.
+`watch/scan.py` downloaded the confirmed transactions of SHRINCSnet (blocks 0 to 3476, the network was four days old; this chain was retired on 23 December) from its public explorer. `watch/chainwatch` checked every P2MR spend with bdk-dev's own `verify_p2mr_input` and recovered the exact message of each compact (stateful) signature. Nothing was signed or sent.
 
 | | |
 |---|---|
@@ -140,19 +148,66 @@ What this does NOT cover, stated plainly:
 
 We did NOT forge for these keys. They belong to other people, even on a test network. Full transaction ids are in `results/watch-shrincsnet-0-3476.json`.
 
+What is known about the cause (added 26 Dec):
+
+- The second key is explained by its owner. [shrincsnet/web issue 18](https://github.com/shrincsnet/web/issues/18) reports that a script called the MCP wallet's `wallet_send` twice with counter 0 and names the same two transactions. Leaf height 254, index 1 is counter 0 of the tree that wallet creates. The scan had flagged the pair on its own.
+- The first and third keys use a tree three levels deep, which neither the MCP wallet nor the browser wallet creates. We do not know who made them or why. They may be deliberate tests, so they are not counted as accidents.
+- After the 14 December scan we found a blind spot in our own reader: for hybrid keys it could not recover the signed message, so a hybrid reuse would have gone unseen. It is fixed (commit b2bd764). Re-reading the saved scan gives the same report byte for byte: 32 hybrid signatures, none on a repeated position.
+
 Limits, stated plainly:
 
 - It is a lower bound. 903 blocks carry stress-test traffic (hundreds of 5.7 KB stateless spends each, 560,370 transactions); reading them through a public explorer would have loaded it for hours, so only the first page of each was read. A full census needs our own node.
 - 10,571 inputs use leaf forms the pinned wallet verifier has no template for (mostly 500-key stress scripts). Their 10,303 elements that are encoded like compact signatures show no repeated position under one script, but they were not verified against a key.
 - Prior art: an unreviewed public claim (shrincs.review FND-020904, received 14 Dec 04:30 UTC) says four positions were reused in blocks 0 to 3095 and gives no keys or transactions. Our scan finds two in that range and one more at block 3270, after it. We could not match the other two.
 
-## 7. What reading showed about signers not yet executed
+## 7. A third signer, and a fix that was tested instead of trusted (26 Dec)
+
+Issue 18 above led to a guard in the MCP wallet server (shrincsnet/web pull request 19, by the issue's reporter): before signing, read the counters already visible in the wallet's own spends and refuse one that was used. `adapters/shrincsnet-mcp` runs the real server (`mcp/server.mjs` and its wasm wallet core) through its own tools against a stand-in explorer and node that hold a small chain in memory and reject double spends as a node does. Every accepted transaction was verified again with bdk-dev's `verify_p2mr_input`.
+
+| Build | Same counter again, one call after another | Same counter from 2 or 4 callers at the same moment (20 rounds per row, 4 rows) |
+|---|---|---|
+| main (198d9a0) | signed again in every step | two or more accepted in 15 to 20 of 20 rounds |
+| pull request 19, first commit (2420d67) | signed again while the first spend is only in the mempool (the bug a reviewer found by reading); refused otherwise | 10 to 20 of 20 |
+| pull request 19, head (a543f58) | refused in every case: mempool only, after confirmation, below the highest counter, hybrid wallet, last counter | **14, 16, 19 and 19 of 20**; 68 of 83 keys end with a reused one-time key |
+| head plus a 15-line lock (`upstream/shrincsnet-web/one-at-a-time.patch`) | refused | **0 of 80**; one transaction accepted per round |
+
+Counted forgery cost from the accepted signatures on a543f58: 2^30.6 to 2^49.5 hash evaluations where two were accepted, 2^16.3 to 2^27.6 for three, 2^14.2 to 2^21.2 for four.
+
+Reading:
+
+- The guard is right as far as its author tested it, and it passes the mempool-only path that its author listed as not tested. The gap is the one a reader does not see and a schedule finds in minutes: read, then sign, then broadcast is not atomic.
+- Sent upstream as a [review comment on pull request 19](https://github.com/shrincsnet/web/pull/19#issuecomment-8106289454) on 26 December, with the patch. No reply yet.
+- Limits: the lock covers one server process. Signing with `broadcast: false` twice still reuses a counter, which the pull request documents. The wallet tools are switched off on the live server since the restart, so this concerns code that will be reworked for Hashstone; the question it answers does not depend on the leaf rules.
+- Not ours: the report (issue 18), the guard (pull request 19) and the shadowed-variable bug in its first commit (found by a reviewer). Ours: the executed runs, the same-moment gap, the lock and its test.
+
+## 8. The new chain, read with the new rules (26 Dec)
+
+`watch/chainwatch --hashstone` finds 48-byte keys in leaves of version 0xc2, in P2MR and Taproot spends, and computes the BIP 342 signature message with `key_version` 3, as bip-tapscript-c2 specifies. `watch/judge.py` then gives every signature to the BIP reference verifier (SHRINCS/shrincs-bip f1af5a7) with the context `bitcoin/tapscript`. Both were written on 26 December, three days after the restart. The reference is the judge here because the wallet library the first reader used (bdk-dev 6c7e049) predates the shorter index field and cannot read stateful signatures deeper than 32 levels, which are most of the signatures on the new chain.
+
+| New SHRINCSnet chain, read 26 to 27 Dec 2026 (UTC) | |
+|---|---|
+| Blocks read | 0 to 2084 (1,643 with transactions besides the coinbase) |
+| Transactions read | 27,366: 22,358 spend a P2MR output, 4,919 spend a Taproot output through a 0xc2 leaf |
+| Stateful SHRINCS signatures found | 18,726, from 832 keys |
+| Accepted by the reference verifier for a key in their own leaf | 18,726 (none left unverified) |
+| Deeper than 32 levels (unreadable for the 14 December reader) | 12,712 (68%); depths run from 1 to 100 |
+| Stateless SHRINCS signatures, counted by encoding | 1,303 |
+| Keys with a one-time position used twice | 0 |
+| Not read | about 59,000 transactions in 428 blocks with more than 60 transactions each (only the first page of each, 25 transactions, is read, as in section 6), and 9 transactions whose spent output could not be fetched |
+
+So the result is a lower bound, as in section 6. It is also the expected result: no wallet signs on this chain yet, the spends come from the node's test framework, and a script that keeps its counter in memory for one run has no state to lose. The number worth having is the other one: three days after a consensus-rule change, an outside reader checks every stateful signature on the chain against the BIP's own verifier and none fails. Summary in `results/watch-hashstone-0-2084.json`.
+
+This is the reader of section 6 with a second rule set (about 130 lines of Rust and 40 of Python). The schedules, adapters and oracle needed no change. Five of these transactions are kept in `watch/fixtures/` and checked on every CI run.
+
+## 9. What reading showed about signers not yet executed
 
 - shrincsnet/web browser wallet: IndexedDB with strict durability and a cross-tab lock; backups leave state out on purpose and a restored key signs statelessly. This is the best restore behaviour seen so far, at the price of 5,777-byte signatures for the rest of the key's life.
 - Rigidity/rue-shrincs (a Chia project, not Bitcoin): locked, identity-checked counter file.
 
-## 8. Not done yet
+## 10. Not done yet
 
 - Power-loss schedule (needs a fault-injecting filesystem), the browser wallet, ledger_shrincs, shrincs-cpp, hashsig Go through the kit.
 - The restore defence beyond the prototype: rollback below the filesystem, real TPM and HSM back ends, and offering it to the BDK maintainers.
-- A maintainer's answer on the hashsig pull request (andrepatta/hashsig#3, sent 19 Dec).
+- A maintainer's answer. None has come yet on the hashsig pull request (sent 19 Dec) or on the review comment at shrincsnet/web (sent 26 Dec).
+- An adapter for a wallet that signs Hashstone spends. None exists yet (SHRINCSnet notes, 26 Dec); until one does, the node's test framework is the only signer.
+- A census of the new chain from our own node instead of the public explorer.

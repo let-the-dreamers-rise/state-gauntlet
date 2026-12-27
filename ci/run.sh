@@ -32,4 +32,9 @@ SG_WITNESS=$(mktemp -d) python3 -I schedules/race.py    "$REF" bdk-guard-witness
 SG_WITNESS=@device python3 -I schedules/restore.py "$REF" bdk-guard-witness-indevice "$G" 5 4
 SG_WITNESS=@device python3 -I schedules/clone.py   "$REF" bdk-guard-witness-indevice "$G" 5 4
 
+# Chain reader, Hashstone rules: five public SHRINCSnet transactions (P2MR and Taproot, shallow and deep leaves,
+# one leaf with two keys) must verify under the current BIP 363 reference verifier.
+target/release/sg-chainwatch --hashstone < watch/fixtures/hashstone-sample.txs \
+  | python3 -I watch/judge.py targets/shrincs-bip-current > results/watch-hashstone-sample.lines
+
 python3 -I ci/check.py
