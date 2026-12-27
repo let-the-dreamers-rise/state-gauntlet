@@ -54,7 +54,7 @@ Milestone 1 publishes this table for every signer and every rule. This is what i
 
 ## Disclosure and maintainer response so far
 
-On the applicant's earlier application, in August, the council's one question was whether the findings had been disclosed to the maintainers and how they reacted. The plain answer for this project on 27 December 2026: everything is disclosed in public with a tested fix. One of the two reports was confirmed and adopted the same day by the author of the pull request it reviews. No repository maintainer has answered either report yet.
+The first question about findings like these is whether they were disclosed to the maintainers and how the maintainers reacted. The plain answer for this project on 27 December 2026: everything is disclosed in public with a tested fix. One of the two reports was confirmed and adopted the same day by the author of the pull request it reviews. No repository maintainer has answered either report yet.
 
 | Project | What was sent | When | Response |
 |---|---|---|---|
@@ -63,7 +63,7 @@ On the applicant's earlier application, in August, the council's one question wa
 | shrincsnet/bdk-dev | Nothing filed. Restore and clone are documented there as unprotected, so there is no bug to report. The defence is offered as a pull request in Milestone 2. | | |
 | BIP 363 state guide | Nothing filed yet. Executable test cases for its rules are proposed in Milestone 4. | | |
 
-The findings behind the August application did get an answer. They were sent to the BIP 360 authors by email, opened as [bitcoin/bips#2273](https://github.com/bitcoin/bips/pull/2273) at Ethan Heilman's request, ACKed by Hunter Beast (cryptoquick) and Jon Atack, and merged on 21 September 2026. That is a maintainer's response to the earlier work on BIP 360. It is not a statement by anyone about this project.
+The applicant's earlier findings, on the BIP 360 reference implementation, did get an answer. They were sent to the BIP 360 authors by email, opened as [bitcoin/bips#2273](https://github.com/bitcoin/bips/pull/2273) at Ethan Heilman's request, ACKed by Hunter Beast (cryptoquick) and Jon Atack, and merged on 21 September 2026. That is a maintainer's response to the earlier work on BIP 360. It is not a statement by anyone about this project.
 
 We are applying without waiting for an answer on the two newer reports because none of the measurements depends on one, and because the wallets these tests are for are being written now. Any reply will be forwarded to the council and recorded in the repository.
 
@@ -183,7 +183,6 @@ Portfolio: https://ashwin-goyal-portfolio.vercel.app/
 
 ## Other funding and earlier contact
 
-- An earlier application to this initiative ("P2MR Assurance Lab", August 2026, USD 400,000) is superseded by this one. That proposal asked Galaxy to fund a budget. This one asks for a fraction of it, for work that already runs.
 - No other funding has been received or applied for on this work.
 
 ## References
